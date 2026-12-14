@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wrench crossed by a sound wave, amber on dark. Safe zone: centre 66dp of 108dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- wrench (rotated 45 degrees) -->
+    <group android:pivotX="54" android:pivotY="54" android:rotation="-45">
+        <path android:fillColor="#90A4AE"
+            android:pathData="M50,40 L58,40 L58,76 Q58,80 54,80 Q50,80 50,76 Z" />
+        <path android:fillColor="#90A4AE"
+            android:pathData="M54,24 A12,12 0 1,1 53.99,24 Z M50,26 L50,36 L58,36 L58,26 Z" />
+    </group>
+    <!-- sound wave -->
+    <path android:strokeColor="#FFB300" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M28,54 L34,54 L38,44 L44,66 L50,36 L56,72 L62,44 L68,62 L72,54 L80,54" />
+</vector>

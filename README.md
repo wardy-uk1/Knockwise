@@ -1,0 +1,44 @@
+# Knockwise
+
+Record a noise your car is making, answer a few quick questions, and Google Gemini listens and tells you:
+
+- the most likely causes, ranked with a confidence for each
+- how serious it is: **green** (monitor it), **amber** (get it checked soon) or **red** (stop driving)
+- two or three checks to do next
+
+Every recording is saved, so you can play it back later or compare two recordings side by side.
+
+> A guide, not a mechanic's diagnosis. Brake, steering, wheel bearing and oil pressure noises are always shown as amber or red.
+
+## Get a Gemini API key (free)
+
+1. Go to <https://aistudio.google.com/apikey> and sign in with a Google account.
+2. Create an API key and copy it.
+3. In Knockwise, tap the gear icon on the home screen, paste the key and tap **Save key**.
+
+The key is encrypted on your phone with the Android Keystore and is only ever sent to Google.
+
+## Install
+
+Download the APK from the releases, open it on your phone and allow "install unknown apps" when asked. You need Android 8 or newer.
+
+## Build it yourself
+
+Requirements: JDK 17+, Android SDK 36, Gradle 8.14.
+
+```bash
+echo "sdk.dir=/path/to/Android/sdk" > local.properties
+gradle testDebugUnitTest      # run the tests
+gradle assembleRelease        # app/build/outputs/apk/release/app-release.apk
+```
+
+## Settings
+
+- **Gemini model**: defaults to `gemini-flash-latest`, which always points at Google's newest Flash model. You can type a fixed model id instead.
+- **Recording length**: 5–30 seconds (20 by default).
+
+## Tips for good results
+
+- Hold the phone about a hand's width from the noise and keep it still.
+- Answer the questions. "Changes with engine speed or road speed?" helps the most.
+- Keep fingers and loose clothing clear of belts, fans and moving parts.
