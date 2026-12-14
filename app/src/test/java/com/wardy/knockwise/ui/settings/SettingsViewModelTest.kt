@@ -1,0 +1,47 @@
+package com.wardy.knockwise.ui.settings
+
+import com.wardy.knockwise.data.ApiKeyStore
+import com.wardy.knockwise.data.FakeCrypto
+import com.wardy.knockwise.data.SettingsRepository
+import com.wardy.knockwise.data.tempDataStore
+import com.wardy.knockwise.ui.MainDispatcherRule
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class SettingsViewModelTest {
+    @get:Rule val main = MainDispatcherRule()
+
+    private fun vm(keys: ApiKeyStore = ApiKeyStore(tempDataStore(), FakeCrypto()), settings: SettingsRepository = SettingsRepository(tempDataStore())) =
+        SettingsViewModel(keys, settings)
+
+    @Test fun settings_saveKey_marksHasKey() = runTest {
+        val keys = ApiKeyStore(tempDataStore(), FakeCrypto())
+        val vm = vm(keys)
+        vm.saveKey("AIza-1")
+        assertEquals("AIza-1", keys.get())
+        assertTrue(vm.state.first { it.hasKey }.hasKey)
+    }
+
+    @Test fun settings_saveBlankKey_clears() = runTest {
+        val keys = ApiKeyStore(tempDataStore(), FakeCrypto()).apply { set("old") }
+        val vm = vm(keys)
+        vm.saveKey("  ")
+        assertNull(keys.get())
+        assertFalse(vm.state.first { !it.hasKey }.hasKey)
+    }
+
+    @Test fun settings_modelAndSeconds_saved() = runTest {
+        val settings = SettingsRepository(tempDataStore())
+        val vm = vm(settings = settings)
+        vm.saveModel("gemini-3.6-flash")
+        vm.setMaxSeconds(15)
+        assertEquals("gemini-3.6-flash", settings.modelName.first())
+        assertEquals(15, settings.maxSeconds.first())
+    }
+}
