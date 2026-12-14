@@ -6,6 +6,16 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val robolectricAndroidAll: Configuration by configurations.creating
+val robolectricDepsDir = layout.buildDirectory.dir("robolectric-deps")
+val copyRobolectricDeps = tasks.register<Copy>("copyRobolectricDeps") {
+    from(robolectricAndroidAll)
+    into(robolectricDepsDir)
+    // Maven Central rate-limits the jar Robolectric 4.16 asks for on this network; the newer
+    // Android 15 build is the same SDK level and instrumentation version (i7), so use it under the expected name.
+    rename { "android-all-instrumented-15-robolectric-13954326-i7.jar" }
+}
+
 android {
     namespace = "com.wardy.knockwise"
     compileSdk = 36
@@ -29,7 +39,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
-    testOptions { unitTests.isIncludeAndroidResources = true }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric's own downloader gets rate-limited here; Gradle fetches the Android jar instead.
+            it.dependsOn(copyRobolectricDeps)
+            it.systemProperty("robolectric.offline", "true")
+            it.systemProperty("robolectric.dependency.dir", robolectricDepsDir.get().asFile.absolutePath)
+        }
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
@@ -62,4 +80,5 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    robolectricAndroidAll("org.robolectric:android-all-instrumented:15-robolectric-14663667-i7")
 }
