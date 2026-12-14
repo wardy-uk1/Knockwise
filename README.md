@@ -20,7 +20,7 @@ The key is encrypted on your phone with the Android Keystore and is only ever se
 
 ## Install
 
-Download the APK from the releases, open it on your phone and allow "install unknown apps" when asked. You need Android 8 or newer.
+Download the APK from the [Releases page](https://github.com/wardy-uk1/Knockwise/releases), open it on your phone and allow "install unknown apps" when asked. You need Android 8 or newer.
 
 ## Build it yourself
 
