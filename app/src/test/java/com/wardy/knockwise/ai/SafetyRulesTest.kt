@@ -26,4 +26,19 @@ class SafetyRulesTest {
         val d = Diagnosis("s", Severity.GREEN, listOf(Cause("Low oil", 0.5f, "can drop oil pressure")), emptyList())
         assertEquals(Severity.AMBER, SafetyRules.applyFloor(d).severity)
     }
+
+    @Test fun applyFloor_catchesBrakingWording() =
+        assertEquals(Severity.AMBER, SafetyRules.applyFloor(Diagnosis("s", Severity.GREEN, listOf(Cause("Sticking front caliper", 0.6f, "grinding when braking")), emptyList())).severity)
+
+    @Test fun applyFloor_catchesCommonPartNames() {
+        listOf("Worn front pads", "Scored discs", "Worn front bearing", "Track rod end", "Tie rod end", "Ball joint wear",
+            "Steering rack knock", "Oil pump failing", "Low oil level", "CV joint clicking").forEach {
+            assertEquals(it, Severity.AMBER, SafetyRules.applyFloor(dx(it, Severity.GREEN)).severity)
+        }
+    }
+
+    @Test fun applyFloor_checksSummary() {
+        val d = Diagnosis("Grinding from the brakes at low speed", Severity.GREEN, listOf(Cause("Debris", 0.5f, "stone")), emptyList())
+        assertEquals(Severity.AMBER, SafetyRules.applyFloor(d).severity)
+    }
 }

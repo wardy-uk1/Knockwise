@@ -38,16 +38,12 @@ class AudioRecorder(private val context: Context) : AudioRecorderApi {
     override fun start(out: File) {
         cancel()
         this.out = out
-        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
-        r.setAudioSource(bestSource())
-        r.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
-        r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-        r.setAudioChannels(1)
-        r.setAudioSamplingRate(44_100)
-        r.setAudioEncodingBitRate(128_000)
-        r.setOutputFile(out.absolutePath)
-        r.prepare()
-        r.start()
+        val r = try {
+            open(out, bestSource())
+        } catch (e: Exception) {
+            // Some phones advertise UNPROCESSED but fail to start with it; fall back to the plain mic.
+            open(out, MediaRecorder.AudioSource.MIC)
+        }
         recorder = r
         startedAt = SystemClock.elapsedRealtime()
         elapsedMs.value = 0
@@ -76,6 +72,26 @@ class AudioRecorder(private val context: Context) : AudioRecorderApi {
         recorder?.let { runCatching { it.stop() }; it.release() }
         recorder = null
         level.value = 0f
+    }
+
+    /** Builds and starts a recorder; releases it before rethrowing if anything fails. */
+    private fun open(out: File, source: Int): MediaRecorder {
+        val r = if (Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else @Suppress("DEPRECATION") MediaRecorder()
+        try {
+            r.setAudioSource(source)
+            r.setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
+            r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+            r.setAudioChannels(1)
+            r.setAudioSamplingRate(44_100)
+            r.setAudioEncodingBitRate(128_000)
+            r.setOutputFile(out.absolutePath)
+            r.prepare()
+            r.start()
+            return r
+        } catch (e: Exception) {
+            r.release()
+            throw e
+        }
     }
 
     private fun bestSource(): Int {

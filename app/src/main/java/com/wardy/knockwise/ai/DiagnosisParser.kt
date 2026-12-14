@@ -20,12 +20,15 @@ object DiagnosisParser {
         val nextChecks: List<String> = emptyList(),
     )
 
+    /** Models sometimes answer 85 instead of 0.85; never let that show as 100%. */
+    private fun normaliseConfidence(c: Float): Float = (if (c > 1.5f) c / 100f else c).coerceIn(0f, 1f)
+
     fun parse(text: String): Result<Diagnosis> = runCatching {
         val cleaned = text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
         val raw = json.decodeFromString<RawDiagnosis>(cleaned)
         val causes = raw.causes
             .filter { it.name.isNotBlank() }
-            .map { Cause(it.name.trim(), it.confidence.coerceIn(0f, 1f), it.reason.trim()) }
+            .map { Cause(it.name.trim(), normaliseConfidence(it.confidence), it.reason.trim()) }
             .sortedByDescending { it.confidence }
         require(causes.isNotEmpty()) { "No causes in result" }
         val severity = Severity.entries.firstOrNull { it.name.equals(raw.severity.trim(), ignoreCase = true) }

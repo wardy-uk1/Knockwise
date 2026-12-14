@@ -27,6 +27,23 @@ class SettingsViewModel(private val keys: ApiKeyStore, private val settings: Set
         hasKey.value = keys.get() != null
     }
 
+    /** Message shown after a save ("Key saved", or why it failed). */
+    val message = MutableStateFlow<String?>(null)
+
+    fun onSaveKey(key: String) {
+        viewModelScope.launch {
+            message.value = try {
+                saveKey(key)
+                if (key.isBlank()) "Key cleared" else "Key saved"
+            } catch (e: Exception) {
+                "Couldn't save the key on this phone"
+            }
+        }
+    }
+
+    fun onSaveModel(name: String) { viewModelScope.launch { saveModel(name); message.value = "Model saved" } }
+    fun onSetMaxSeconds(seconds: Int) { viewModelScope.launch { setMaxSeconds(seconds) } }
+
     suspend fun saveModel(name: String) = settings.setModelName(name)
     suspend fun setMaxSeconds(seconds: Int) = settings.setMaxSeconds(seconds)
 }

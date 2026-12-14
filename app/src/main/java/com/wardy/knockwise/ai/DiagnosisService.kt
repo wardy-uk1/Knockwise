@@ -9,6 +9,8 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
     data object Network : DiagnosisError("Network")
     data class Server(val code: Int) : DiagnosisError("Server:$code")
     data object Unreadable : DiagnosisError("Unreadable")
+    data object ModelNotFound : DiagnosisError("ModelNotFound")
+    data object RateLimited : DiagnosisError("RateLimited")
 
     companion object {
         /** Rebuilds an error from its stored [kind]; unknown values become [Unreadable]. */
@@ -16,6 +18,8 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
             kind == "NoApiKey" -> NoApiKey
             kind == "BadApiKey" -> BadApiKey
             kind == "Network" -> Network
+            kind == "ModelNotFound" -> ModelNotFound
+            kind == "RateLimited" -> RateLimited
             kind?.startsWith("Server:") == true -> Server(kind.substringAfter(':').toIntOrNull() ?: 0)
             else -> Unreadable
         }

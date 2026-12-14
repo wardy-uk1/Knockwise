@@ -115,4 +115,11 @@ class RecordingRepositoryTest {
         assertFalse(file.exists())
         assertNull(repo.observe(id).first())
     }
+
+    @Test fun analyse_missingClip_failsWithoutCrash() = runTest {
+        val id = repo.saveClip(temp(), 5_000, RecordingContext())
+        repo.observe(id).first()!!.audioFile.delete()
+        assertTrue(repo.analyse(id).exceptionOrNull() is DiagnosisError.Unreadable)
+        assertEquals(Status.FAILED, repo.observe(id).first()!!.status)
+    }
 }

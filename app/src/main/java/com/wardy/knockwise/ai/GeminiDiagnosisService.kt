@@ -33,19 +33,21 @@ class GeminiDiagnosisService(
         val key = apiKey()?.trim()
         if (key.isNullOrEmpty()) return Result.failure(DiagnosisError.NoApiKey)
         val model = modelName().trim()
-        val request = Request.Builder()
-            .url(baseUrl.trimEnd('/') + "/v1beta/models/$model:generateContent")
-            .header("x-goog-api-key", key)
-            .post(requestBody(audio, mimeType, ctx).toString().toRequestBody("application/json".toMediaType()))
-            .build()
 
         return withContext(Dispatchers.IO) {
+            val request = Request.Builder()
+                .url(baseUrl.trimEnd('/') + "/v1beta/models/$model:generateContent")
+                .header("x-goog-api-key", key)
+                .post(requestBody(audio, mimeType, ctx).toString().toRequestBody("application/json".toMediaType()))
+                .build()
             try {
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string().orEmpty()
                     when {
                         response.code == 401 || response.code == 403 -> Result.failure(DiagnosisError.BadApiKey)
                         response.code == 400 && "API_KEY_INVALID" in body -> Result.failure(DiagnosisError.BadApiKey)
+                        response.code == 404 -> Result.failure(DiagnosisError.ModelNotFound)
+                        response.code == 429 -> Result.failure(DiagnosisError.RateLimited)
                         !response.isSuccessful -> Result.failure(DiagnosisError.Server(response.code))
                         else -> extractText(body)?.let { DiagnosisParser.parse(it).recoverCatching { throw DiagnosisError.Unreadable } }
                             ?: Result.failure(DiagnosisError.Unreadable)
@@ -107,11 +109,12 @@ class GeminiDiagnosisService(
                         put("type", "OBJECT")
                         putJsonObject("properties") {
                             put("name", str())
-                            putJsonObject("confidence") { put("type", "NUMBER") }
+                            putJsonObject("confidence") { put("type", "NUMBER"); put("minimum", 0); put("maximum", 1) }
                             put("reason", str())
                         }
                         putJsonArray("required") { add("name"); add("confidence"); add("reason") }
                     }
+                    put("minItems", 1)
                 }
                 putJsonObject("nextChecks") {
                     put("type", "ARRAY")

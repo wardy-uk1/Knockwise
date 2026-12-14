@@ -44,4 +44,20 @@ class SettingsViewModelTest {
         assertEquals("gemini-3.6-flash", settings.modelName.first())
         assertEquals(15, settings.maxSeconds.first())
     }
+
+    @Test fun settings_keystoreFailure_reportsInsteadOfCrashing() = runTest {
+        val broken = ApiKeyStore(tempDataStore(), object : com.wardy.knockwise.data.KeyCrypto {
+            override fun encrypt(plain: String): String = throw java.security.GeneralSecurityException("keystore")
+            override fun decrypt(cipher: String): String? = null
+        })
+        val vm = vm(broken)
+        vm.onSaveKey("AIza")
+        assertEquals("Couldn't save the key on this phone", vm.message.first { it != null })
+    }
+
+    @Test fun settings_onSaveKey_confirms() = runTest {
+        val vm = vm()
+        vm.onSaveKey("AIza")
+        assertEquals("Key saved", vm.message.first { it != null })
+    }
 }

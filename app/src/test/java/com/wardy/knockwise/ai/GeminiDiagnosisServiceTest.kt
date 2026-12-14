@@ -86,4 +86,25 @@ class GeminiDiagnosisServiceTest {
         listOf(DiagnosisError.NoApiKey, DiagnosisError.BadApiKey, DiagnosisError.Network, DiagnosisError.Server(503), DiagnosisError.Unreadable)
             .forEach { assertEquals(it.kind, DiagnosisError.fromKind(it.kind).kind) }
     }
+
+    @Test fun status404_returnsModelNotFound() = runTest {
+        server.enqueue(MockResponse().setResponseCode(404).setBody("{}"))
+        assertTrue(errorOf(service().diagnose(audio, "audio/aac", RecordingContext())) is DiagnosisError.ModelNotFound)
+    }
+
+    @Test fun status429_returnsRateLimited() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("{}"))
+        assertTrue(errorOf(service().diagnose(audio, "audio/aac", RecordingContext())) is DiagnosisError.RateLimited)
+    }
+
+    @Test fun schema_requiresAtLeastOneCause_andBoundsConfidence() {
+        val schema = GeminiDiagnosisService.RESPONSE_SCHEMA.toString()
+        assertTrue(schema.contains("\"minItems\":1"))
+        assertTrue(schema.contains("\"maximum\":1"))
+    }
+
+    @Test fun newErrorKinds_roundTrip() {
+        listOf(DiagnosisError.ModelNotFound, DiagnosisError.RateLimited)
+            .forEach { assertEquals(it, DiagnosisError.fromKind(it.kind)) }
+    }
 }

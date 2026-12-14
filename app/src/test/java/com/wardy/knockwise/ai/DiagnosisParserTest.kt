@@ -46,4 +46,9 @@ class DiagnosisParserTest {
         val d = DiagnosisParser.parse(json(severity = "GREEN", causes = """[{"name":"Brake pad wear","confidence":0.8,"reason":"squeal"}]""")).getOrThrow()
         assertEquals(Severity.AMBER, d.severity)
     }
+
+    @Test fun parse_percentConfidence_scaledDown() {
+        val d = DiagnosisParser.parse(json(causes = """[{"name":"A","confidence":85,"reason":"r"},{"name":"B","confidence":0.3,"reason":"r"}]""")).getOrThrow()
+        assertEquals(0.85f, d.causes[0].confidence, 0.001f)
+    }
 }

@@ -30,7 +30,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -41,7 +40,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.wardy.knockwise.ui.common.appContainer
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,7 +48,7 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
     val c = appContainer()
     val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(c.apiKeyStore, c.settings) } })
     val state by vm.state.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
+    val message by vm.message.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
     var keyText by remember { mutableStateOf("") }
     var modelText by remember { mutableStateOf("") }
@@ -66,6 +64,7 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
             Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
             notice?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium) }
             Text("Gemini API key", style = MaterialTheme.typography.titleMedium)
             Text(if (state.hasKey) "Key saved ✓" else "No key yet",
@@ -76,9 +75,9 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
                 placeholder = { Text(if (state.hasKey) "Paste a new key to replace" else "Paste your key") },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = { scope.launch { vm.saveKey(keyText); keyText = "" } }, enabled = keyText.isNotBlank(),
+                Button(onClick = { vm.onSaveKey(keyText); keyText = "" }, enabled = keyText.isNotBlank(),
                     modifier = Modifier.height(56.dp)) { Text("Save key") }
-                OutlinedButton(onClick = { scope.launch { vm.saveKey("") } }, enabled = state.hasKey,
+                OutlinedButton(onClick = { vm.onSaveKey("") }, enabled = state.hasKey,
                     modifier = Modifier.height(56.dp)) { Text("Clear") }
             }
             TextButton(onClick = { uri.openUri("https://aistudio.google.com/apikey") }) {
@@ -89,12 +88,12 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
             Text("Leave as gemini-flash-latest to always use Google's newest Flash model.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(value = modelText, onValueChange = { modelText = it }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { scope.launch { vm.saveModel(modelText) } }, modifier = Modifier.height(56.dp)) { Text("Save model") }
+            Button(onClick = { vm.onSaveModel(modelText) }, modifier = Modifier.height(56.dp)) { Text("Save model") }
             HorizontalDivider()
             Text("Recording length: ${seconds.roundToInt()} seconds", style = MaterialTheme.typography.titleMedium)
             Slider(
                 value = seconds, onValueChange = { seconds = it }, valueRange = 5f..30f, steps = 24,
-                onValueChangeFinished = { scope.launch { vm.setMaxSeconds(seconds.roundToInt()) } },
+                onValueChangeFinished = { vm.onSetMaxSeconds(seconds.roundToInt()) },
             )
         }
     }

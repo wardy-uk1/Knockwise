@@ -139,7 +139,7 @@ private fun NotAnalysed(item: RecordingItem, busy: Boolean, retryError: Diagnosi
             } else Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text(if (item.status == Status.PENDING) "Analyse" else "Try again")
             }
-            if (error is DiagnosisError.NoApiKey || error is DiagnosisError.BadApiKey) {
+            if (error is DiagnosisError.NoApiKey || error is DiagnosisError.BadApiKey || error is DiagnosisError.ModelNotFound) {
                 OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Open Settings") }
             }
         }

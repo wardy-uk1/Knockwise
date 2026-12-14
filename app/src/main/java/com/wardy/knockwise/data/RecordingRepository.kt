@@ -8,6 +8,7 @@ import com.wardy.knockwise.data.db.Status
 import com.wardy.knockwise.model.Diagnosis
 import com.wardy.knockwise.model.RecordingContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -36,7 +37,7 @@ class RecordingRepository(
     private val json = Json { ignoreUnknownKeys = true }
     private val clipsDir get() = File(filesDir, "clips").apply { mkdirs() }
 
-    suspend fun saveClip(tempFile: File, durationMs: Long, ctx: RecordingContext): Long = withContext(Dispatchers.IO) {
+    suspend fun saveClip(tempFile: File, durationMs: Long, ctx: RecordingContext): Long = withContext(Dispatchers.IO + NonCancellable) {
         val createdAt = clock()
         val dest = File(clipsDir, "clip-$createdAt-${System.nanoTime()}.aac")
         if (!tempFile.renameTo(dest)) {
@@ -53,8 +54,9 @@ class RecordingRepository(
 
     suspend fun analyse(id: Long): Result<Diagnosis> {
         val entity = dao.get(id) ?: return Result.failure(DiagnosisError.Unreadable)
-        val audio = withContext(Dispatchers.IO) { File(entity.audioPath).readBytes() }
-        val result = service.diagnose(audio, MIME_TYPE, decodeCtx(entity.contextJson))
+        val audio = withContext(Dispatchers.IO) { runCatching { File(entity.audioPath).readBytes() }.getOrNull() }
+        val result = if (audio == null) Result.failure(DiagnosisError.Unreadable)
+        else service.diagnose(audio, MIME_TYPE, decodeCtx(entity.contextJson))
         result.fold(
             onSuccess = { d ->
                 dao.update(entity.copy(status = Status.DONE, diagnosisJson = json.encodeToString(Diagnosis.serializer(), d), errorKind = null))

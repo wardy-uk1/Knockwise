@@ -49,7 +49,9 @@ class ResultViewModelTest {
         assertEquals("Add your Gemini API key first", ErrorText.of(DiagnosisError.NoApiKey))
         assertEquals("Gemini rejected the API key — check it in Settings", ErrorText.of(DiagnosisError.BadApiKey))
         assertEquals("No connection — your recording is saved. Try again when you're online", ErrorText.of(DiagnosisError.Network))
-        assertEquals("Gemini had a problem — try again", ErrorText.of(DiagnosisError.Server(500)))
+        assertEquals("Gemini had a problem (error 500) — try again", ErrorText.of(DiagnosisError.Server(500)))
+        assertEquals("Gemini doesn't recognise that model — check it in Settings", ErrorText.of(DiagnosisError.ModelNotFound))
+        assertEquals("Gemini's free limit reached — wait a minute and try again", ErrorText.of(DiagnosisError.RateLimited))
         assertEquals("Couldn't read the result — try again", ErrorText.of(DiagnosisError.Unreadable))
     }
 }

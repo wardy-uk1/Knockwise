@@ -16,7 +16,9 @@ object ErrorText {
         DiagnosisError.NoApiKey -> "Add your Gemini API key first"
         DiagnosisError.BadApiKey -> "Gemini rejected the API key — check it in Settings"
         DiagnosisError.Network -> "No connection — your recording is saved. Try again when you're online"
-        is DiagnosisError.Server -> "Gemini had a problem — try again"
+        is DiagnosisError.Server -> "Gemini had a problem (error ${e.code}) — try again"
+        DiagnosisError.ModelNotFound -> "Gemini doesn't recognise that model — check it in Settings"
+        DiagnosisError.RateLimited -> "Gemini's free limit reached — wait a minute and try again"
         DiagnosisError.Unreadable -> "Couldn't read the result — try again"
     }
 }
