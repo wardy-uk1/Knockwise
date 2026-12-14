@@ -5,6 +5,8 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.wardy.knockwise.ui.compare.CompareScreen
+import com.wardy.knockwise.ui.history.HistoryScreen
 import com.wardy.knockwise.ui.record.RecordOutcome
 import com.wardy.knockwise.ui.record.RecordScreen
 import com.wardy.knockwise.ui.result.ResultScreen
@@ -27,5 +29,15 @@ fun NavGraphBuilder.screensAddedLater(nav: NavHostController) {
             onBack = { nav.popBackStack() },
             onSettings = { nav.navigate(Routes.settings()) },
         )
+    }
+    composable(Routes.HISTORY) {
+        HistoryScreen(
+            onOpen = { nav.navigate(Routes.result(it)) },
+            onCompare = { a, b -> nav.navigate(Routes.compare(a, b)) },
+            onBack = { nav.popBackStack() },
+        )
+    }
+    composable(Routes.COMPARE, arguments = listOf(navArgument("a") { type = NavType.LongType }, navArgument("b") { type = NavType.LongType })) {
+        CompareScreen(it.arguments!!.getLong("a"), it.arguments!!.getLong("b"), onBack = { nav.popBackStack() })
     }
 }
