@@ -1,0 +1,166 @@
+package com.wardy.knockwise.ui.result
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.wardy.knockwise.ai.DiagnosisError
+import com.wardy.knockwise.audio.AudioPlayer
+import com.wardy.knockwise.data.RecordingItem
+import com.wardy.knockwise.data.db.Status
+import com.wardy.knockwise.model.Diagnosis
+import com.wardy.knockwise.ui.common.appContainer
+import com.wardy.knockwise.ui.common.formatDate
+import com.wardy.knockwise.ui.theme.color
+
+const val DISCLAIMER = "A guide, not a mechanic's diagnosis."
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit) {
+    val c = appContainer()
+    val vm: ResultViewModel = viewModel(key = "result-$id", factory = viewModelFactory { initializer { ResultViewModel(id, c.recordings) } })
+    val item by vm.item.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val retryError by vm.retryError.collectAsStateWithLifecycle()
+    var confirmDelete by remember { mutableStateOf(false) }
+    DisposableEffect(Unit) { onDispose { c.player.stop() } }
+
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text("Result") },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            actions = { IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") } },
+        )
+    }) { pad ->
+        val it = item ?: return@Scaffold
+        Column(
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            val d = it.diagnosis
+            if (it.status == Status.DONE && d != null) DiagnosisView(d)
+            else NotAnalysed(it, busy, retryError, vm::onRetry, onSettings)
+            PlayRow(it, c.player)
+            ContextView(it)
+            Text(DISCLAIMER, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+
+    if (confirmDelete) AlertDialog(
+        onDismissRequest = { confirmDelete = false },
+        title = { Text("Delete this recording?") },
+        text = { Text("The sound and its result will be removed.") },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; c.player.stop(); vm.delete(onBack) }) { Text("Delete") } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+    )
+}
+
+@Composable
+fun SeverityBanner(d: Diagnosis) {
+    Card(colors = CardDefaults.cardColors(containerColor = d.severity.color()), modifier = Modifier.fillMaxWidth()) {
+        Text(d.severity.label, style = MaterialTheme.typography.headlineMedium, color = Color.Black,
+            modifier = Modifier.padding(20.dp))
+    }
+}
+
+@Composable
+private fun DiagnosisView(d: Diagnosis) {
+    SeverityBanner(d)
+    if (d.summary.isNotBlank()) Text(d.summary, style = MaterialTheme.typography.bodyLarge)
+    Text("Likely causes", style = MaterialTheme.typography.titleMedium)
+    d.causes.forEachIndexed { i, cause ->
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${i + 1}. ${cause.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text("${(cause.confidence * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                }
+                LinearProgressIndicator(progress = { cause.confidence }, modifier = Modifier.fillMaxWidth().height(10.dp))
+                if (cause.reason.isNotBlank()) Text(cause.reason, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+    if (d.nextChecks.isNotEmpty()) {
+        Text("What to check next", style = MaterialTheme.typography.titleMedium)
+        d.nextChecks.forEachIndexed { i, check -> Text("${i + 1}. $check", style = MaterialTheme.typography.bodyLarge) }
+    }
+}
+
+@Composable
+private fun NotAnalysed(item: RecordingItem, busy: Boolean, retryError: DiagnosisError?, onRetry: () -> Unit, onSettings: () -> Unit) {
+    val error = retryError ?: item.error
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(error?.let(ErrorText::of) ?: "This recording hasn't been analysed yet.", style = MaterialTheme.typography.titleMedium,
+                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(32.dp)); Text("Listening…")
+            } else Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().height(56.dp)) {
+                Text(if (item.status == Status.PENDING) "Analyse" else "Try again")
+            }
+            if (error is DiagnosisError.NoApiKey || error is DiagnosisError.BadApiKey) {
+                OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Open Settings") }
+            }
+        }
+    }
+}
+
+@Composable
+fun PlayRow(item: RecordingItem, player: AudioPlayer) {
+    val playing by player.nowPlaying.collectAsStateWithLifecycle()
+    val isThis = playing == item.audioFile
+    OutlinedButton(
+        onClick = { if (isThis) player.stop() else runCatching { player.play(item.audioFile) } },
+        modifier = Modifier.fillMaxWidth().height(56.dp),
+    ) {
+        Icon(if (isThis) Icons.Filled.Stop else Icons.Filled.PlayArrow, null)
+        Text(if (isThis) "  Stop" else "  Play recording (${item.durationMs / 1000}s)")
+    }
+}
+
+@Composable
+private fun ContextView(item: RecordingItem) {
+    val lines = listOf("Recorded: " + formatDate(item.createdAt)) + item.ctx.describe()
+    lines.forEach { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+}
