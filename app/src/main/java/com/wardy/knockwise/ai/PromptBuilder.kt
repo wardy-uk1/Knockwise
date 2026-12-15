@@ -3,12 +3,34 @@ package com.wardy.knockwise.ai
 import com.wardy.knockwise.model.RecordingContext
 
 object PromptBuilder {
-    fun build(ctx: RecordingContext): String {
+    const val CLAUDE_NOTE = "Looked at the sound's picture — couldn't listen."
+
+    private val JSON_SHAPE = """
+Reply with JSON only — no markdown, no extra text — in exactly this shape:
+{"summary": "...", "severity": "GREEN|AMBER|RED", "causes": [{"name": "...", "confidence": 0.0, "reason": "...", "faultType": "..."}], "nextChecks": ["..."]}
+""".trim()
+
+    private val SPECTROGRAM = """
+You cannot hear the recording. Instead you are given a spectrogram image of it: time runs left to right, frequency runs from 0 Hz at the bottom to 8 kHz at the top, and brighter means louder.
+Read the noise's character from the picture: a steady horizontal line is a whine or hum, evenly spaced vertical streaks are a tick, knock or click (their spacing is the rhythm), a bright high band is a squeal, broad noise is hiss or rumble.
+Because you cannot hear it, keep every confidence at 0.6 or below.
+""".trim()
+
+    fun build(ctx: RecordingContext, provider: AiProvider = AiProvider.GEMINI): String {
+        val base = baseText(ctx, listens = provider.hears)
+        return when (provider) {
+            AiProvider.GEMINI -> base
+            AiProvider.CLAUDE -> SPECTROGRAM + "\n\n" + base + "\n\n" + JSON_SHAPE
+            else -> base + "\n\n" + JSON_SHAPE
+        }
+    }
+
+    private fun baseText(ctx: RecordingContext, listens: Boolean): String {
         val lines = ctx.describe()
         val context = if (lines.isEmpty()) "No extra context given." else lines.joinToString("\n") { "- $it" }
         return """
 You are an experienced vehicle mechanic diagnosing a car by ear.
-Listen carefully to the attached audio clip, recorded on a phone near the noise.
+${if (listens) "Listen carefully to the attached audio clip, recorded on a phone near the noise." else "The noise was recorded on a phone near the source."}
 Consider the rhythm (does it follow engine speed or road speed?), pitch, and character (knock, tick, squeal, whine, hum, grind, clunk, rattle, hiss, click).
 
 What the owner told us:
