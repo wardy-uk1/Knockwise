@@ -192,6 +192,8 @@ private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Un
                         Text(o.provider, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         Text(o.severity.label, color = o.severity.color(), style = MaterialTheme.typography.bodyMedium)
                     }
+                    if (o.summary.isNotBlank()) Text(o.summary, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                     o.topCauses.forEachIndexed { k, name -> Text("${k + 1}. $name", style = MaterialTheme.typography.bodyMedium) }
                 }
             }
@@ -250,7 +252,7 @@ private fun NotAnalysed(item: RecordingItem, busy: Boolean, retryError: Diagnosi
             } else Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().height(56.dp)) {
                 Text(if (item.status == Status.PENDING) "Analyse" else "Try again")
             }
-            if (error is DiagnosisError.NoApiKey || error is DiagnosisError.BadApiKey || error is DiagnosisError.ModelNotFound) {
+            if (error is DiagnosisError.NoApiKey || error is DiagnosisError.BadApiKey || error is DiagnosisError.ModelNotFound || error is DiagnosisError.ClipUnreadable) {
                 OutlinedButton(onClick = onSettings, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Open Settings") }
             }
         }

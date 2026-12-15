@@ -91,6 +91,8 @@ class GeminiDiagnosisService(
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
+            // Hard cap for the whole call, so one stuck AI can't hold up "Ask all AIs".
+            .callTimeout(120, TimeUnit.SECONDS)
             .build()
 
         private fun str() = buildJsonObject { put("type", "STRING") }

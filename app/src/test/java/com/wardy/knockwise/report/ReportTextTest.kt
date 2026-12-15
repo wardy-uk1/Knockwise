@@ -56,4 +56,14 @@ class ReportTextTest {
 
     @Test fun reportText_singleProvider() =
         assertTrue(ReportText.build(item(diagnosis = d.copy(provider = "Gemini"))).contains("Analysed by Gemini"))
+
+    @Test fun reportText_whatEachAiSaid() {
+        val merged = d.copy(provider = "Asked 2 AIs", opinions = listOf(
+            com.wardy.knockwise.model.Opinion("Gemini", Severity.AMBER, "Ticking from the top end", listOf("Injector seal leak")),
+            com.wardy.knockwise.model.Opinion("ChatGPT", Severity.GREEN, "Light tick", listOf("Lifter tick"))))
+        val t = ReportText.build(item(diagnosis = merged))
+        assertTrue(t.contains("What each AI said"))
+        assertTrue(t.contains("Gemini (Get it checked soon): Ticking from the top end"))
+        assertTrue(t.contains("  1. Lifter tick"))
+    }
 }

@@ -33,6 +33,14 @@ object ReportText {
                 d.nextChecks.forEachIndexed { i, check -> appendLine((if (i in item.checked) "[x] " else "[ ] ") + check) }
             }
         }
+        d?.opinions?.takeIf { it.isNotEmpty() }?.let { ops ->
+            appendLine()
+            appendLine("What each AI said:")
+            ops.forEach { o ->
+                appendLine("${o.provider} (${o.severity.label}): ${o.summary}")
+                o.topCauses.forEachIndexed { k, name -> appendLine("  ${k + 1}. $name") }
+            }
+        }
         d?.notes?.takeIf { it.isNotEmpty() }?.let { notes ->
             appendLine()
             notes.forEach { appendLine(it) }

@@ -18,6 +18,7 @@ fun DiagnosisError.shortText(): String = when (this) {
     DiagnosisError.Unreadable -> "unreadable reply"
     DiagnosisError.ModelNotFound -> "model not found"
     DiagnosisError.RateLimited -> "free limit reached"
+    DiagnosisError.ClipUnreadable -> "couldn't process the recording"
 }
 
 fun failureNote(p: AiProvider, e: DiagnosisError) = "${p.displayName} failed: ${e.shortText()}"
@@ -41,7 +42,7 @@ object DiagnosisMerger {
             val agreed = order.filter { it in g.best }
             Cause(top.name, g.best.values.sumOf { it.confidence.toDouble() }.toFloat() / n, top.reason,
                 top.faultType ?: top.resolvedType().takeIf { it != FaultType.OTHER }, agreed.map { it.displayName })
-        }.sortedWith(compareByDescending<Cause> { it.agreedBy.size }.thenByDescending { it.confidence })
+        }.sortedWith(compareByDescending<Cause> { it.agreedBy.size }.thenByDescending { it.confidence }).take(5)
 
         val topKey = causes.firstOrNull()?.let(::key)
         val summary = results.firstOrNull { (_, d) -> d.causes.firstOrNull()?.let(::key) == topKey }?.second?.summary

@@ -150,6 +150,19 @@ class MergerRouterTest {
     @Test fun errorKind_withProvider_roundTrips() {
         assertEquals(DiagnosisError.BadApiKey, DiagnosisError.fromKind("BadApiKey@OPENAI"))
         assertEquals(AiProvider.OPENAI, DiagnosisError.providerFromKind("BadApiKey@OPENAI"))
-        assertNull(DiagnosisError.providerFromKind("BadApiKey"))
+        assertEquals(AiProvider.MISTRAL, DiagnosisError.providerFromKind("Network@MISTRAL"))
+    }
+
+    @Test fun merge_capsAtFiveCauses() {
+        val many = (1..4).map { k -> AiProvider.entries[k - 1] to dx(Severity.GREEN, *(1..5).map { c("Odd noise $k-$it", 0.5f) }.toTypedArray()) }
+        assertEquals(5, DiagnosisMerger.merge(many, emptyList()).causes.size)
+    }
+
+    @Test fun oldFailures_withoutProvider_areGemini() = assertEquals(AiProvider.GEMINI, DiagnosisError.providerFromKind("BadApiKey"))
+
+    @Test fun clipUnreadable_textAndKind() {
+        assertEquals("Couldn't process this recording for Claude", com.wardy.knockwise.ui.result.ErrorText.of(DiagnosisError.ClipUnreadable, AiProvider.CLAUDE))
+        assertEquals(DiagnosisError.ClipUnreadable, DiagnosisError.fromKind("ClipUnreadable@CLAUDE"))
+        assertEquals("couldn't process the recording", DiagnosisError.ClipUnreadable.shortText())
     }
 }

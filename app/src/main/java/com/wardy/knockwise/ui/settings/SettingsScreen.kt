@@ -59,6 +59,7 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
     val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(c.apiKeyStore, c.settings) } })
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val loaded by vm.loaded.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var seconds by remember { mutableFloatStateOf(20f) }
     LaunchedEffect(state.maxSeconds) { seconds = state.maxSeconds.toFloat() }
@@ -78,14 +79,16 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
             Text("Pick the AI that listens to your recordings. Tap one to add its key.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             AiProvider.entries.forEach { p ->
+                // Open the default AI's card on first visit if it has no key yet (once keys have loaded).
+                val isOpen = expanded == p.name || (expanded == null && loaded && state.defaultProvider == p && p !in state.keyed)
                 ProviderCard(
                     provider = p,
                     selected = state.defaultProvider == p,
                     hasKey = p in state.keyed,
                     model = state.models[p] ?: p.defaultModel,
-                    expanded = expanded == p.name || (expanded == null && state.defaultProvider == p && p !in state.keyed),
+                    expanded = isOpen,
                     onSelect = { vm.onSelectProvider(p) },
-                    onToggle = { expanded = if (expanded == p.name) "" else p.name },
+                    onToggle = { expanded = if (isOpen) "" else p.name },
                     onSaveKey = { vm.onSaveKey(p, it) },
                     onSaveModel = { vm.onSaveModel(p, it) },
                 )

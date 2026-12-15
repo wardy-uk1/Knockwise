@@ -57,7 +57,7 @@ class ProviderClientsTest {
         assertEquals("k", r.getHeader("x-api-key")); assertEquals("2023-06-01", r.getHeader("anthropic-version"))
         val body = r.body.readUtf8()
         assertTrue(body.contains("\"image/png\"")); assertTrue(body.contains("Bwc=")) // base64 of 7,7
-        assertTrue(body.contains("max_tokens"))
+        assertTrue(body.contains("\"max_tokens\":16000"))
     }
 
     @Test fun mistral_requestShapeAndParse() = runTest {
@@ -67,7 +67,7 @@ class ProviderClientsTest {
         assertEquals("/v1/chat/completions", r.path)
         assertEquals("Bearer k", r.getHeader("Authorization"))
         val body = r.body.readUtf8()
-        assertTrue(body.contains("\"input_audio\":\"CQk=\"")); assertTrue(body.contains("json_object"))
+        assertTrue(body.contains("\"input_audio\":\"CQk=\"")); assertTrue(!body.contains("response_format"))
     }
 
     private fun all() = listOf(openai(), claude(), mistral())
@@ -92,9 +92,9 @@ class ProviderClientsTest {
         assertEquals(0, server.requestCount)
     }
 
-    @Test fun converterFails_unreadableNoRequest() = runTest {
+    @Test fun converterFails_clipUnreadableNoRequest() = runTest {
         conv.wav = null; conv.png = null
-        all().forEach { assertTrue(it.run().exceptionOrNull() is DiagnosisError.Unreadable) }
+        all().forEach { assertTrue(it.run().exceptionOrNull() is DiagnosisError.ClipUnreadable) }
         assertEquals(0, server.requestCount)
     }
 
@@ -102,4 +102,22 @@ class ProviderClientsTest {
         server.enqueue(MockResponse().setBody(claudeOk))
         assertTrue(claude().run().getOrThrow().notes.contains("Looked at the sound's picture — couldn't listen."))
     }
+
+    @Test fun status400_modelOrAudioProblem_modelNotFound() = runTest {
+        all().forEach { server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid model: foo"}}""")); assertTrue(it.run().exceptionOrNull() is DiagnosisError.ModelNotFound) }
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"This model does not support audio input"}}"""))
+        assertTrue(openai().run().exceptionOrNull() is DiagnosisError.ModelNotFound)
+    }
+
+    @Test fun keyWithHiddenCharacter_badKeyNotCrash() = runTest {
+        listOf(openai("sk-\u200Babc"), claude("ant\u200B1"), mistral("m\u200B1")).forEach { assertTrue(it.run().exceptionOrNull() is DiagnosisError.BadApiKey) }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test fun claudeTruncated_unreadable() = runTest {
+        server.enqueue(MockResponse().setBody("""{"stop_reason":"max_tokens","content":[{"type":"text","text":"{\"summary\":\"tick"}]}"""))
+        assertTrue(claude().run().exceptionOrNull() is DiagnosisError.Unreadable)
+    }
+
+    @Test fun defaultClient_hasCallTimeout() = assertEquals(120_000, GeminiDiagnosisService.defaultClient().callTimeoutMillis)
 }

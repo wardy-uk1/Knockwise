@@ -11,11 +11,17 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
     data object Unreadable : DiagnosisError("Unreadable")
     data object ModelNotFound : DiagnosisError("ModelNotFound")
     data object RateLimited : DiagnosisError("RateLimited")
+    /** The recording couldn't be turned into the WAV or picture this AI needs. */
+    data object ClipUnreadable : DiagnosisError("ClipUnreadable")
 
     companion object {
         /** Rebuilds an error from its stored [kind]; unknown values become [Unreadable]. */
         /** The AI that failed, stored as "<kind>@<PROVIDER>". */
-        fun providerFromKind(kind: String?): AiProvider? = kind?.substringAfter('@', "")?.let { AiProvider.parse(it) }
+        fun providerFromKind(kind: String?): AiProvider? = when {
+            kind == null -> null
+            '@' !in kind -> AiProvider.GEMINI // every failure saved before v1.3 was Gemini
+            else -> AiProvider.parse(kind.substringAfter('@'))
+        }
 
         fun fromKind(stored: String?): DiagnosisError = stored?.substringBefore('@').let { kind -> when {
             kind == "NoApiKey" -> NoApiKey
@@ -23,6 +29,7 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
             kind == "Network" -> Network
             kind == "ModelNotFound" -> ModelNotFound
             kind == "RateLimited" -> RateLimited
+            kind == "ClipUnreadable" -> ClipUnreadable
             kind?.startsWith("Server:") == true -> Server(kind.substringAfter(':').toIntOrNull() ?: 0)
             else -> Unreadable
         } }

@@ -32,6 +32,7 @@ object ErrorText {
             DiagnosisError.Unreadable -> "Couldn't read the result — try again"
             DiagnosisError.ModelNotFound -> "$name doesn't recognise that model — check it in Settings"
             DiagnosisError.RateLimited -> "$name's free limit reached — wait a minute and try again"
+            DiagnosisError.ClipUnreadable -> "Couldn't process this recording for $name"
         }
     }
 }

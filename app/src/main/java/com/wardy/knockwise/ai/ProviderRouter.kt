@@ -39,7 +39,13 @@ class ProviderRouter(
     private suspend fun call(p: AiProvider, audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         if (!hasKey(p)) return Result.failure(DiagnosisError.NoApiKey)
         val svc = services[p] ?: return Result.failure(DiagnosisError.NoApiKey)
-        return withTimeoutOrNull(timeoutMs) { svc.diagnose(audio, mimeType, ctx) } ?: Result.failure(DiagnosisError.Network)
+        return try {
+            withTimeoutOrNull(timeoutMs) { svc.diagnose(audio, mimeType, ctx) } ?: Result.failure(DiagnosisError.Network)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(DiagnosisError.Unreadable) // never let one AI's surprise crash the app
+        }
     }
 
     private fun stamp(p: AiProvider, d: Diagnosis) = if (d.provider == null) d.copy(provider = p.displayName) else d

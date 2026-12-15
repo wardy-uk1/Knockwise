@@ -46,7 +46,8 @@ class SettingsViewModel(private val keys: ApiKeyStore, private val settings: Set
     private suspend fun refreshKeys() { keyed.value = keys.configured().toSet() }
 
     suspend fun saveKey(provider: AiProvider, key: String) {
-        keys.set(provider, key)
+        // Drop invisible characters that sneak in when pasting.
+        keys.set(provider, key.filter { it.code in 0x21..0x7E })
         refreshKeys()
     }
 

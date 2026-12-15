@@ -28,8 +28,13 @@ import java.util.Base64
 internal object AiHttp {
     suspend fun post(client: OkHttpClient, url: String, headers: Map<String, String>, body: JsonObject): Result<String> =
         withContext(Dispatchers.IO) {
-            val req = Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
-                .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+            // A pasted key with a hidden character makes OkHttp reject the header: treat as a bad key.
+            val req = try {
+                Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }
+                    .post(body.toString().toRequestBody("application/json".toMediaType())).build()
+            } catch (e: IllegalArgumentException) {
+                return@withContext Result.failure(DiagnosisError.BadApiKey)
+            }
             try {
                 client.newCall(req).execute().use { r ->
                     val text = r.body?.string().orEmpty()
@@ -38,6 +43,8 @@ internal object AiHttp {
                         r.code == 400 && (text.contains("api key", ignoreCase = true) || "API_KEY_INVALID" in text) ->
                             Result.failure(DiagnosisError.BadApiKey)
                         r.code == 404 -> Result.failure(DiagnosisError.ModelNotFound)
+                        r.code == 400 && (text.contains("model", ignoreCase = true) || text.contains("audio", ignoreCase = true)) ->
+                            Result.failure(DiagnosisError.ModelNotFound)
                         r.code == 429 -> Result.failure(DiagnosisError.RateLimited)
                         !r.isSuccessful -> Result.failure(DiagnosisError.Server(r.code))
                         else -> Result.success(text)
@@ -77,8 +84,8 @@ class OpenAiDiagnosisService(
 ) : DiagnosisService {
     override suspend fun diagnose(audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
-        val wav = withContext(Dispatchers.IO) { converter.toWav(audio) } ?: return Result.failure(DiagnosisError.Unreadable)
-        val body = buildJsonObject {
+        val wav = withContext(Dispatchers.IO) { converter.toWav(audio) } ?: return Result.failure(DiagnosisError.ClipUnreadable)
+        val body = withContext(Dispatchers.Default) { buildJsonObject {
             put("model", model())
             putJsonArray("modalities") { add("text") }
             putJsonArray("messages") {
@@ -93,7 +100,7 @@ class OpenAiDiagnosisService(
                     }
                 }
             }
-        }
+        } }
         return AiHttp.post(client, baseUrl.trimEnd('/') + "/v1/chat/completions", mapOf("Authorization" to "Bearer $key"), body)
             .mapCatching { AiHttp.parseOrUnreadable(AiHttp.chatContent(it)).getOrThrow() }
             .map { it.copy(provider = AiProvider.OPENAI.displayName) }
@@ -110,10 +117,9 @@ class MistralDiagnosisService(
 ) : DiagnosisService {
     override suspend fun diagnose(audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
-        val wav = withContext(Dispatchers.IO) { converter.toWav(audio) } ?: return Result.failure(DiagnosisError.Unreadable)
-        val body = buildJsonObject {
+        val wav = withContext(Dispatchers.IO) { converter.toWav(audio) } ?: return Result.failure(DiagnosisError.ClipUnreadable)
+        val body = withContext(Dispatchers.Default) { buildJsonObject {
             put("model", model())
-            putJsonObject("response_format") { put("type", "json_object") }
             putJsonArray("messages") {
                 addJsonObject {
                     put("role", "user")
@@ -123,7 +129,7 @@ class MistralDiagnosisService(
                     }
                 }
             }
-        }
+        } }
         return AiHttp.post(client, baseUrl.trimEnd('/') + "/v1/chat/completions", mapOf("Authorization" to "Bearer $key"), body)
             .mapCatching { AiHttp.parseOrUnreadable(AiHttp.chatContent(it)).getOrThrow() }
             .map { it.copy(provider = AiProvider.MISTRAL.displayName) }
@@ -140,10 +146,11 @@ class ClaudeDiagnosisService(
 ) : DiagnosisService {
     override suspend fun diagnose(audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
-        val png = withContext(Dispatchers.IO) { converter.spectrogramPng(audio) } ?: return Result.failure(DiagnosisError.Unreadable)
-        val body = buildJsonObject {
+        val png = withContext(Dispatchers.IO) { converter.spectrogramPng(audio) } ?: return Result.failure(DiagnosisError.ClipUnreadable)
+        val body = withContext(Dispatchers.Default) { buildJsonObject {
             put("model", model())
-            put("max_tokens", 2000)
+            // Claude thinks before answering; leave room for that plus the JSON.
+            put("max_tokens", 16000)
             putJsonArray("messages") {
                 addJsonObject {
                     put("role", "user")
@@ -156,10 +163,11 @@ class ClaudeDiagnosisService(
                     }
                 }
             }
-        }
+        } }
         val headers = mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01")
         return AiHttp.post(client, baseUrl.trimEnd('/') + "/v1/messages", headers, body)
             .mapCatching { text ->
+                if (AiHttp.json(text)?.get("stop_reason")?.jsonPrimitive?.content == "max_tokens") throw DiagnosisError.Unreadable
                 val reply = runCatching {
                     AiHttp.json(text)!!["content"]!!.jsonArray.joinToString("") { it.jsonObject["text"]?.jsonPrimitive?.content.orEmpty() }
                 }.getOrNull()
