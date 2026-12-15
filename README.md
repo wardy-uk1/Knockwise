@@ -17,6 +17,10 @@ You can also:
 
 > A guide, not a mechanic's diagnosis. Brake, steering, wheel bearing and oil pressure noises are always shown as amber or red.
 
+## Choose your AI
+
+Settings → **AI service** lets you pick Gemini (free tier), ChatGPT, Claude or Mistral, each with its own API key. Claude can't take audio, so it looks at a spectrogram picture of the sound instead. **Ask all AIs** sends each recording to every AI you've added a key for and shows where they agree.
+
 ## Get a Gemini API key (free)
 
 1. Go to <https://aistudio.google.com/apikey> and sign in with a Google account.
