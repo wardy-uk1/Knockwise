@@ -17,6 +17,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.rememberCoroutineScope
+import com.wardy.knockwise.report.ShareReport
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,13 +76,31 @@ fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit, onRecordA
     val retryError by vm.retryError.collectAsStateWithLifecycle()
     val parent by vm.parent.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    var shareMenu by remember { mutableStateOf(false) }
+    var sharing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val sharer = remember { ShareReport(context) }
     DisposableEffect(Unit) { onDispose { c.player.stop() } }
 
     Scaffold(topBar = {
         TopAppBar(
             title = { Text("Result") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            actions = { IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") } },
+            actions = {
+                item?.let { current ->
+                    if (sharing) CircularProgressIndicator(Modifier.size(24.dp))
+                    else IconButton(onClick = { shareMenu = true }) { Icon(Icons.Filled.Share, "Share") }
+                    DropdownMenu(expanded = shareMenu, onDismissRequest = { shareMenu = false }) {
+                        DropdownMenuItem(text = { Text("Share") }, onClick = {
+                            shareMenu = false
+                            scope.launch { sharing = true; runCatching { sharer.shareFull(current) }; sharing = false }
+                        })
+                        DropdownMenuItem(text = { Text("Share as text") }, onClick = { shareMenu = false; sharer.shareText(current) })
+                    }
+                }
+                IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
+            },
         )
     }) { pad ->
         val it = item ?: return@Scaffold
