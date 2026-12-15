@@ -27,9 +27,10 @@ sealed interface RecordUiState {
     data class Done(val id: Long) : RecordUiState
     data class Error(val id: Long, val error: DiagnosisError) : RecordUiState
     data class Failed(val message: String) : RecordUiState
+    data object Interrupted : RecordUiState
 
     /** True once a recording attempt has finished one way or another. */
-    val isSettled: Boolean get() = this is TooShort || this is NeedsKey || this is Done || this is Error || this is Failed
+    val isSettled: Boolean get() = this is TooShort || this is NeedsKey || this is Done || this is Error || this is Failed || this is Interrupted
 }
 
 class RecordViewModel(
@@ -44,6 +45,16 @@ class RecordViewModel(
     val state: StateFlow<RecordUiState> = _state
     private var temp: File? = null
     private var ticker: Job? = null
+    private var maxSeconds = SettingsRepository.DEFAULT_SECONDS
+    /** True once settings have loaded, so the timer shows the right length from the start. */
+    val ready = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            maxSeconds = settings.maxSeconds.first()
+            ready.value = true
+        }
+    }
 
     fun start() {
         if (_state.value is RecordUiState.Recording) return
@@ -56,9 +67,9 @@ class RecordViewModel(
             return
         }
         temp = file
-        _state.value = RecordUiState.Recording(0, 0f, RecordingRules.HARD_CAP_SECONDS)
+        val max = maxSeconds
+        _state.value = RecordUiState.Recording(0, 0f, max)
         ticker = viewModelScope.launch {
-            val max = settings.maxSeconds.first()
             combine(recorder.elapsedMs, recorder.level) { e, l -> e to l }.collect { (elapsed, level) ->
                 if (_state.value !is RecordUiState.Recording) return@collect
                 _state.value = RecordUiState.Recording(elapsed, level, max)
@@ -101,6 +112,16 @@ class RecordViewModel(
                 },
             )
         }
+    }
+
+    /** The app went to the background mid-recording: the mic is silenced, so throw the clip away. */
+    fun onBackgrounded() {
+        if (_state.value !is RecordUiState.Recording) return
+        ticker?.cancel()
+        recorder.cancel()
+        temp?.delete()
+        temp = null
+        _state.value = RecordUiState.Interrupted
     }
 
     fun reset() { _state.value = RecordUiState.Idle }

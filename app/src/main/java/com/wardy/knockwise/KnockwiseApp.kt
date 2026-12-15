@@ -26,7 +26,7 @@ class AppContainer(context: Context) {
     val recordings = RecordingRepository(AppDatabase.create(context).recordingDao(), service, context.filesDir)
     val recorder = AudioRecorder(context)
     val player = AudioPlayer()
-    val draft = DraftHolder()
+    val draft = DraftHolder(java.io.File(context.filesDir, "draft.json"))
     val cacheDir = context.cacheDir
 }
 
@@ -37,5 +37,6 @@ class KnockwiseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.wardy.knockwise.data.TempCleaner.clean(cacheDir)
     }
 }

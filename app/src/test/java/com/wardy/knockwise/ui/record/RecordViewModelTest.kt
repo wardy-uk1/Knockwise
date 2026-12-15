@@ -44,6 +44,10 @@ private suspend fun RecordViewModel.awaitSettled() = withContext(Dispatchers.Def
     withTimeout(10_000) { state.first { it.isSettled } }
 }
 
+private suspend fun RecordViewModel.awaitReady() = withContext(Dispatchers.Default.limitedParallelism(1)) {
+    withTimeout(10_000) { ready.first { it } }
+}
+
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RecordViewModelTest {
@@ -51,9 +55,12 @@ class RecordViewModelTest {
     private val t = TestRepo()
     @After fun tearDown() = t.close()
 
-    private suspend fun vm(recorder: FakeRecorder = FakeRecorder(), key: String? = "k", draft: DraftHolder = DraftHolder()): RecordViewModel {
+    private suspend fun vm(
+        recorder: FakeRecorder = FakeRecorder(), key: String? = "k", draft: DraftHolder = DraftHolder(),
+        settings: SettingsRepository = SettingsRepository(tempDataStore()),
+    ): RecordViewModel {
         val keys = ApiKeyStore(tempDataStore(), FakeCrypto()).apply { if (key != null) set(key) }
-        return RecordViewModel(recorder, t.repo, SettingsRepository(tempDataStore()), keys, draft, t.dir)
+        return RecordViewModel(recorder, t.repo, settings, keys, draft, t.dir)
     }
 
     @Test fun stopUnder3s_givesTooShort_andDeletesTemp() = runTest {
@@ -100,5 +107,23 @@ class RecordViewModelTest {
         rec.elapsedMs.value = 30_000
         vm.awaitSettled()
         assertTrue(vm.state.value is RecordUiState.Done)
+    }
+
+    @Test fun backgrounded_whileRecording_cancelsAndDeletes() = runTest {
+        val rec = FakeRecorder()
+        val vm = vm(rec)
+        vm.start()
+        vm.onBackgrounded()
+        assertEquals(RecordUiState.Interrupted, vm.state.value)
+        assertFalse(rec.file!!.exists())
+        assertTrue(t.repo.observeAll().first().isEmpty())
+    }
+
+    @Test fun firstRecordingState_usesSettingMax() = runTest {
+        val settings = SettingsRepository(tempDataStore()).apply { setMaxSeconds(15) }
+        val vm = vm(settings = settings)
+        vm.awaitReady()
+        vm.start()
+        assertEquals(15, (vm.state.value as RecordUiState.Recording).maxSeconds)
     }
 }

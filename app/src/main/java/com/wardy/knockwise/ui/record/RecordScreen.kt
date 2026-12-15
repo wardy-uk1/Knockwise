@@ -78,6 +78,20 @@ fun RecordScreen(onOutcome: (RecordOutcome) -> Unit, onBack: () -> Unit) {
         } == true
     }
 
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.onBackgrounded()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val busy = state is RecordUiState.Saving || state is RecordUiState.Analysing
+    androidx.activity.compose.BackHandler(enabled = busy) {
+        android.widget.Toast.makeText(context, "Recording saved — find it in History", android.widget.Toast.LENGTH_LONG).show()
+        onBack()
+    }
+
     LaunchedEffect(state) {
         when (val s = state) {
             is RecordUiState.Done -> onOutcome(RecordOutcome.Open(s.id))
@@ -129,6 +143,11 @@ fun RecordScreen(onOutcome: (RecordOutcome) -> Unit, onBack: () -> Unit) {
                 RecordUiState.TooShort -> {
                     Text("Record at least 3 seconds", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
                     BigRoundButton("Try again", Icons.Filled.Mic) { vm.start() }
+                }
+                RecordUiState.Interrupted -> {
+                    Text("Recording stopped because you left the app. Tap to try again.",
+                        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                    BigRoundButton("Start", Icons.Filled.Mic) { vm.start() }
                 }
                 is RecordUiState.Failed -> {
                     Text(s.message, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
