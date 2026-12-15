@@ -64,7 +64,7 @@ sealed interface RecordOutcome {
 fun RecordScreen(onOutcome: (RecordOutcome) -> Unit, onBack: () -> Unit) {
     val c = appContainer()
     val vm: RecordViewModel = viewModel(factory = viewModelFactory {
-        initializer { RecordViewModel(c.recorder, c.recordings, c.settings, c.apiKeyStore, c.draft, c.cacheDir) }
+        initializer { RecordViewModel(c.recorder, c.recordings, c.settings, { c.router.missingKey() }, c.draft, c.cacheDir) }
     })
     val state by vm.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -100,7 +100,7 @@ fun RecordScreen(onOutcome: (RecordOutcome) -> Unit, onBack: () -> Unit) {
         when (val s = state) {
             is RecordUiState.Done -> onOutcome(RecordOutcome.Open(s.id))
             is RecordUiState.Error -> onOutcome(RecordOutcome.Open(s.id))
-            is RecordUiState.NeedsKey -> onOutcome(RecordOutcome.OpenThenSettings(s.id, "Add your Gemini API key first"))
+            is RecordUiState.NeedsKey -> onOutcome(RecordOutcome.OpenThenSettings(s.id, com.wardy.knockwise.ui.result.ErrorText.of(com.wardy.knockwise.ai.DiagnosisError.NoApiKey, s.provider)))
             else -> Unit
         }
     }

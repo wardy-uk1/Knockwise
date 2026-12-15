@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.wardy.knockwise.ai.DiagnosisError
 import com.wardy.knockwise.audio.AudioRecorderApi
 import com.wardy.knockwise.audio.RecordingRules
-import com.wardy.knockwise.data.ApiKeyStore
+import com.wardy.knockwise.ai.AiProvider
 import com.wardy.knockwise.data.RecordingRepository
 import com.wardy.knockwise.data.SettingsRepository
 import com.wardy.knockwise.ui.DraftHolder
@@ -22,7 +22,7 @@ sealed interface RecordUiState {
     data class Recording(val elapsedMs: Long, val level: Float, val maxSeconds: Int) : RecordUiState
     data object TooShort : RecordUiState
     data object Saving : RecordUiState
-    data class NeedsKey(val id: Long) : RecordUiState
+    data class NeedsKey(val id: Long, val provider: AiProvider = AiProvider.GEMINI) : RecordUiState
     data class Analysing(val id: Long) : RecordUiState
     data class Done(val id: Long) : RecordUiState
     data class Error(val id: Long, val error: DiagnosisError) : RecordUiState
@@ -37,7 +37,8 @@ class RecordViewModel(
     private val recorder: AudioRecorderApi,
     private val repo: RecordingRepository,
     private val settings: SettingsRepository,
-    private val keys: ApiKeyStore,
+    /** Returns the AI that still needs a key, or null when a recording can be analysed. */
+    private val missingKey: suspend () -> AiProvider?,
     private val draft: DraftHolder,
     private val tempDir: File,
 ) : ViewModel() {
@@ -93,8 +94,9 @@ class RecordViewModel(
         viewModelScope.launch {
             val id = repo.saveClip(file, duration, draft.context, draft.parentId)
             draft.parentId = null
-            if (keys.get() == null) {
-                _state.value = RecordUiState.NeedsKey(id)
+            val missing = missingKey()
+            if (missing != null) {
+                _state.value = RecordUiState.NeedsKey(id, missing)
                 return@launch
             }
             analyse(id)
@@ -109,7 +111,7 @@ class RecordViewModel(
                 onSuccess = { RecordUiState.Done(id) },
                 onFailure = { e ->
                     val err = e as? DiagnosisError ?: DiagnosisError.Unreadable
-                    if (err is DiagnosisError.NoApiKey) RecordUiState.NeedsKey(id) else RecordUiState.Error(id, err)
+                    if (err is DiagnosisError.NoApiKey) RecordUiState.NeedsKey(id, missingKey() ?: AiProvider.GEMINI) else RecordUiState.Error(id, err)
                 },
             )
         }

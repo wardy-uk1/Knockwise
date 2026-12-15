@@ -21,6 +21,9 @@ class ProviderRouter(
 
     private suspend fun keyed() = services.keys.filter { hasKey(it) }
 
+    /** The AI that needs a key before anything can be analysed, or null if ready. */
+    suspend fun missingKey(): AiProvider? = if (ready()) null else defaultProvider()
+
     /** Can a recording be analysed right now? */
     suspend fun ready(): Boolean = if (askAll()) keyed().isNotEmpty() else hasKey(defaultProvider())
 

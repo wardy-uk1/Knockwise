@@ -60,8 +60,11 @@ class RecordViewModelTest {
         settings: SettingsRepository = SettingsRepository(tempDataStore()),
     ): RecordViewModel {
         val keys = ApiKeyStore(tempDataStore(), FakeCrypto()).apply { if (key != null) set(key) }
-        return RecordViewModel(recorder, t.repo, settings, keys, draft, t.dir)
+        return RecordViewModel(recorder, t.repo, settings, { if (keys.get() == null) com.wardy.knockwise.ai.AiProvider.GEMINI else null }, draft, t.dir)
     }
+
+    private fun routerFor(default: com.wardy.knockwise.ai.AiProvider, askAll: Boolean, keyed: Set<com.wardy.knockwise.ai.AiProvider>) =
+        com.wardy.knockwise.ai.ProviderRouter(com.wardy.knockwise.ai.AiProvider.entries.associateWith { t.service }, { default }, { askAll }, { it in keyed })
 
     @Test fun stopUnder3s_givesTooShort_andDeletesTemp() = runTest {
         val rec = FakeRecorder(duration = 2_000)
@@ -125,5 +128,20 @@ class RecordViewModelTest {
         vm.awaitReady()
         vm.start()
         assertEquals(15, (vm.state.value as RecordUiState.Recording).maxSeconds)
+    }
+
+    @Test fun record_noKeyForDefault_needsKeyNamingIt() = runTest {
+        val r = routerFor(com.wardy.knockwise.ai.AiProvider.OPENAI, askAll = false, keyed = setOf(com.wardy.knockwise.ai.AiProvider.GEMINI))
+        val vm = RecordViewModel(FakeRecorder(), t.repo, SettingsRepository(tempDataStore()), { r.missingKey() }, DraftHolder(), t.dir)
+        vm.start(); vm.stop(); vm.awaitSettled()
+        assertEquals(com.wardy.knockwise.ai.AiProvider.OPENAI, (vm.state.value as RecordUiState.NeedsKey).provider)
+    }
+
+    @Test fun record_askAllWithOneKey_proceeds() = runTest {
+        t.service.results.add(Result.success(sampleDiagnosis))
+        val r = routerFor(com.wardy.knockwise.ai.AiProvider.OPENAI, askAll = true, keyed = setOf(com.wardy.knockwise.ai.AiProvider.MISTRAL))
+        val vm = RecordViewModel(FakeRecorder(), t.repo, SettingsRepository(tempDataStore()), { r.missingKey() }, DraftHolder(), t.dir)
+        vm.start(); vm.stop(); vm.awaitSettled()
+        assertTrue(vm.state.value is RecordUiState.Done)
     }
 }
