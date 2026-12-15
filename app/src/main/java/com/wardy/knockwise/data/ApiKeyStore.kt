@@ -2,6 +2,7 @@ package com.wardy.knockwise.data
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import com.wardy.knockwise.ai.AiProvider
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -48,17 +49,26 @@ class KeystoreCrypto(private val alias: String = "knockwise_api_key") : KeyCrypt
 }
 
 class ApiKeyStore(private val dataStore: DataStore<Preferences>, private val crypto: KeyCrypto = KeystoreCrypto()) {
-    private val pref = stringPreferencesKey(PREF_KEY)
+    private fun pref(p: AiProvider) = stringPreferencesKey(p.prefKey)
 
-    suspend fun get(): String? = dataStore.data.first()[pref]?.let { crypto.decrypt(it) }?.takeIf { it.isNotBlank() }
+    suspend fun get(provider: AiProvider): String? =
+        dataStore.data.first()[pref(provider)]?.let { crypto.decrypt(it) }?.takeIf { it.isNotBlank() }
 
-    suspend fun set(key: String) {
-        if (key.isBlank()) clear() else dataStore.edit { it[pref] = crypto.encrypt(key.trim()) }
+    suspend fun set(provider: AiProvider, key: String) {
+        if (key.isBlank()) clear(provider) else dataStore.edit { it[pref(provider)] = crypto.encrypt(key.trim()) }
     }
 
-    suspend fun clear() {
-        dataStore.edit { it.remove(pref) }
+    suspend fun clear(provider: AiProvider) {
+        dataStore.edit { it.remove(pref(provider)) }
     }
+
+    /** Providers that currently have a key saved. */
+    suspend fun configured(): List<AiProvider> = AiProvider.entries.filter { get(it) != null }
+
+    // Gemini-only shorthands kept from v1.0–1.2.
+    suspend fun get(): String? = get(AiProvider.GEMINI)
+    suspend fun set(key: String) = set(AiProvider.GEMINI, key)
+    suspend fun clear() = clear(AiProvider.GEMINI)
 
     companion object { const val PREF_KEY = "gemini_api_key_enc" }
 }
