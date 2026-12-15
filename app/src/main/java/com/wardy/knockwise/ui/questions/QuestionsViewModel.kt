@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 
 class QuestionsViewModel(private val draft: DraftHolder) : ViewModel() {
-    private val _state = MutableStateFlow(RecordingContext())
+    /** Record again (a parent link is set) starts from the earlier answers; a fresh recording starts empty. */
+    private val _state = MutableStateFlow(if (draft.parentId != null) draft.context else RecordingContext())
     val state: StateFlow<RecordingContext> = _state
 
     fun selectWhere(w: Where?) = _state.update { it.copy(where = if (it.where == w) null else w) }

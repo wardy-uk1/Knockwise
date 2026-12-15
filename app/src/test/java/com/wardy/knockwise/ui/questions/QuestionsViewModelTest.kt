@@ -49,4 +49,20 @@ class QuestionsViewModelTest {
         QuestionsViewModel(draft).skip()
         assertEquals(RecordingContext(), draft.context)
     }
+
+    @Test fun recordAgain_prefillsAnswers() {
+        val draft = DraftHolder().apply { context = RecordingContext(where = Where.CABIN); parentId = 3 }
+        assertEquals(Where.CABIN, QuestionsViewModel(draft).state.value.where)
+    }
+
+    @Test fun freshRecording_startsEmpty() {
+        val draft = DraftHolder().apply { context = RecordingContext(where = Where.CABIN) }
+        assertNull(QuestionsViewModel(draft).state.value.where)
+    }
+
+    @Test fun skip_keepsParentLink() {
+        val draft = DraftHolder().apply { parentId = 3 }
+        QuestionsViewModel(draft).skip()
+        assertEquals(3L, draft.parentId)
+    }
 }

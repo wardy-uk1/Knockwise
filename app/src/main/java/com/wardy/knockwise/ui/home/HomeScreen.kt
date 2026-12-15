@@ -39,7 +39,8 @@ import kotlinx.coroutines.flow.map
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(onRecord: () -> Unit, onOpen: (Long) -> Unit, onHistory: () -> Unit, onSettings: () -> Unit) {
-    val repo = appContainer().recordings
+    val container = appContainer()
+    val repo = container.recordings
     val recent by androidx.compose.runtime.remember { repo.observeAll().map { it.take(5) } }
         .collectAsStateWithLifecycle(emptyList())
 
@@ -52,7 +53,7 @@ fun HomeScreen(onRecord: () -> Unit, onOpen: (Long) -> Unit, onHistory: () -> Un
         Column(Modifier.padding(pad).fillMaxSize().padding(16.dp)) {
             Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
                 Button(
-                    onClick = onRecord, shape = CircleShape, modifier = Modifier.size(180.dp),
+                    onClick = { container.draft.parentId = null; onRecord() }, shape = CircleShape, modifier = Modifier.size(180.dp),
                     colors = ButtonDefaults.buttonColors(),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

@@ -28,6 +28,7 @@ fun NavGraphBuilder.screensAddedLater(nav: NavHostController) {
             id = it.arguments!!.getLong("id"),
             onBack = { nav.popBackStack() },
             onSettings = { nav.navigate(Routes.settings()) },
+            onRecordAgain = { nav.navigate(Routes.QUESTIONS) },
         )
     }
     composable(Routes.HISTORY) {

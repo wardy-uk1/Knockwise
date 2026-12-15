@@ -5,7 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.wardy.knockwise.ai.DiagnosisError
 import com.wardy.knockwise.data.RecordingItem
 import com.wardy.knockwise.data.RecordingRepository
+import com.wardy.knockwise.ui.DraftHolder
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -23,8 +28,37 @@ object ErrorText {
     }
 }
 
-class ResultViewModel(private val id: Long, private val repo: RecordingRepository) : ViewModel() {
+class ResultViewModel(
+    private val id: Long,
+    private val repo: RecordingRepository,
+    private val draft: DraftHolder = DraftHolder(),
+) : ViewModel() {
     val item: StateFlow<RecordingItem?> = repo.observe(id).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The recording this one re-records, if any and if it still exists. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val parent: StateFlow<RecordingItem?> = repo.observe(id)
+        .flatMapLatest { it?.parentId?.let(repo::observe) ?: flowOf(null) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    suspend fun toggleCheckNow(index: Int) {
+        val current = repo.observe(id).first() ?: return
+        repo.setChecked(id, index, index !in current.checked)
+    }
+
+    suspend fun prepareRecordAgainNow() {
+        val current = repo.observe(id).first() ?: return
+        draft.context = current.ctx
+        draft.parentId = id
+    }
+
+    suspend fun resolveNow(gone: Boolean) = repo.resolveFollowUp(id, gone)
+
+    fun toggleCheck(index: Int) { viewModelScope.launch { toggleCheckNow(index) } }
+    fun markFixed() { viewModelScope.launch { repo.markFixed(id) } }
+    fun undoFixed() { viewModelScope.launch { repo.undoFixed(id) } }
+    fun resolve(gone: Boolean) { viewModelScope.launch { resolveNow(gone) } }
+    fun recordAgain(then: () -> Unit) { viewModelScope.launch { prepareRecordAgainNow(); then() } }
     val busy = MutableStateFlow(false)
     val retryError = MutableStateFlow<DiagnosisError?>(null)
 

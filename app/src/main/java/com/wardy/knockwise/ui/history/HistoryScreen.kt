@@ -41,7 +41,8 @@ import com.wardy.knockwise.ui.common.appContainer
 fun HistoryScreen(onOpen: (Long) -> Unit, onCompare: (Long, Long) -> Unit, onBack: () -> Unit) {
     val c = appContainer()
     val vm: HistoryViewModel = viewModel(factory = viewModelFactory { initializer { HistoryViewModel(c.recordings) } })
-    val items by vm.items.collectAsStateWithLifecycle()
+    val items by vm.visible.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
     val selection by vm.selection.collectAsStateWithLifecycle()
     val canCompare by vm.canCompare.collectAsStateWithLifecycle()
     var toDelete by remember { mutableStateOf<Long?>(null) }
@@ -60,7 +61,14 @@ fun HistoryScreen(onOpen: (Long) -> Unit, onCompare: (Long, Long) -> Unit, onBac
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
-            if (items.isEmpty()) Text("No recordings yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+                androidx.compose.material3.FilterChip(selected = filter == HistoryFilter.ALL, onClick = { vm.setFilter(HistoryFilter.ALL) },
+                    label = { Text("All") }, modifier = Modifier.height(48.dp))
+                androidx.compose.material3.FilterChip(selected = filter == HistoryFilter.OPEN, onClick = { vm.setFilter(HistoryFilter.OPEN) },
+                    label = { Text("Open faults") }, modifier = Modifier.height(48.dp))
+            }
+            if (items.isEmpty()) Text(if (filter == HistoryFilter.OPEN) "No open faults." else "No recordings yet.",
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Text("Tick two recordings to compare them.", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {

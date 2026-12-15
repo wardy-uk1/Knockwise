@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.wardy.knockwise.AppContainer
 import com.wardy.knockwise.KnockwiseApp
 import com.wardy.knockwise.data.RecordingItem
+import com.wardy.knockwise.data.db.FixStatus
 import com.wardy.knockwise.ui.theme.color
 import java.text.DateFormat
 import java.util.Date
@@ -31,6 +32,12 @@ fun appContainer(): AppContainer = (LocalContext.current.applicationContext as K
 
 fun formatDate(millis: Long): String =
     DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+
+fun FixStatus.label(): String = when (this) {
+    FixStatus.OPEN -> "Open"
+    FixStatus.FIXED -> "Fixed"
+    FixStatus.CONFIRMED -> "Confirmed ✓"
+}
 
 @Composable
 fun SeverityDot(item: RecordingItem, modifier: Modifier = Modifier) {
@@ -47,7 +54,8 @@ fun RecordingRow(item: RecordingItem, onClick: () -> Unit, modifier: Modifier = 
             androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
                 Text(item.title, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    formatDate(item.createdAt) + " · " + (item.durationMs / 1000) + "s",
+                    formatDate(item.createdAt) + " · " + (item.durationMs / 1000) + "s" +
+                        (if (item.diagnosis != null) " · " + item.fixStatus.label() else ""),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

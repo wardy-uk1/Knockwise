@@ -1,6 +1,9 @@
 package com.wardy.knockwise.ui.result
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Checkbox
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +50,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.wardy.knockwise.ai.DiagnosisError
 import com.wardy.knockwise.audio.AudioPlayer
 import com.wardy.knockwise.data.RecordingItem
+import com.wardy.knockwise.data.db.FixStatus
 import com.wardy.knockwise.data.db.Status
+import com.wardy.knockwise.ui.common.label
 import com.wardy.knockwise.model.Diagnosis
 import com.wardy.knockwise.ui.common.appContainer
 import com.wardy.knockwise.ui.common.formatDate
@@ -57,12 +62,13 @@ const val DISCLAIMER = "A guide, not a mechanic's diagnosis."
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit) {
+fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit, onRecordAgain: () -> Unit) {
     val c = appContainer()
-    val vm: ResultViewModel = viewModel(key = "result-$id", factory = viewModelFactory { initializer { ResultViewModel(id, c.recordings) } })
+    val vm: ResultViewModel = viewModel(key = "result-$id", factory = viewModelFactory { initializer { ResultViewModel(id, c.recordings, c.draft) } })
     val item by vm.item.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val retryError by vm.retryError.collectAsStateWithLifecycle()
+    val parent by vm.parent.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
     DisposableEffect(Unit) { onDispose { c.player.stop() } }
 
@@ -79,8 +85,15 @@ fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val d = it.diagnosis
-            if (it.status == Status.DONE && d != null) DiagnosisView(d)
-            else NotAnalysed(it, busy, retryError, vm::onRetry, onSettings)
+            val p = parent
+            if (p != null && p.fixStatus == FixStatus.FIXED) FollowUpBanner(onGone = { vm.resolve(true) }, onStill = { vm.resolve(false) })
+            if (it.status == Status.DONE && d != null) {
+                DiagnosisView(d, it.checked, vm::toggleCheck)
+                FixStatusView(it.fixStatus, onFixed = vm::markFixed, onUndo = vm::undoFixed,
+                    onRecordAgain = { vm.recordAgain(onRecordAgain) })
+            } else NotAnalysed(it, busy, retryError, vm::onRetry, onSettings)
+            if (it.fixStatus != FixStatus.FIXED) OutlinedButton(onClick = { vm.recordAgain(onRecordAgain) },
+                modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Record again") }
             PlayRow(it, c.player)
             ContextView(it)
             Text(DISCLAIMER, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -105,7 +118,7 @@ fun SeverityBanner(d: Diagnosis) {
 }
 
 @Composable
-private fun DiagnosisView(d: Diagnosis) {
+private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Unit) {
     SeverityBanner(d)
     if (d.summary.isNotBlank()) Text(d.summary, style = MaterialTheme.typography.bodyLarge)
     Text("Likely causes", style = MaterialTheme.typography.titleMedium)
@@ -123,7 +136,42 @@ private fun DiagnosisView(d: Diagnosis) {
     }
     if (d.nextChecks.isNotEmpty()) {
         Text("What to check next", style = MaterialTheme.typography.titleMedium)
-        d.nextChecks.forEachIndexed { i, check -> Text("${i + 1}. $check", style = MaterialTheme.typography.bodyLarge) }
+        d.nextChecks.forEachIndexed { i, check ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onToggle(i) },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = i in checked, onCheckedChange = { onToggle(i) })
+                Text(check, style = MaterialTheme.typography.bodyLarge,
+                    color = if (i in checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FollowUpBanner(onGone: () -> Unit, onStill: () -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Did the noise go away?", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = onGone, modifier = Modifier.weight(1f).height(56.dp)) { Text("Yes, it's gone") }
+                OutlinedButton(onClick = onStill, modifier = Modifier.weight(1f).height(56.dp)) { Text("Still there") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FixStatusView(status: FixStatus, onFixed: () -> Unit, onUndo: () -> Unit, onRecordAgain: () -> Unit) {
+    Text("Status: " + status.label(), style = MaterialTheme.typography.titleMedium)
+    when (status) {
+        FixStatus.OPEN -> Button(onClick = onFixed, modifier = Modifier.fillMaxWidth().height(56.dp)) { Text("Mark as fixed") }
+        FixStatus.FIXED -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onRecordAgain, modifier = Modifier.weight(1f).height(56.dp)) { Text("Record again to confirm") }
+            OutlinedButton(onClick = onUndo, modifier = Modifier.height(56.dp)) { Text("Undo") }
+        }
+        FixStatus.CONFIRMED -> Unit
     }
 }
 
