@@ -1,5 +1,6 @@
 package com.wardy.knockwise.ai
 
+import com.wardy.knockwise.fault.FaultType
 import com.wardy.knockwise.model.Cause
 import com.wardy.knockwise.model.Diagnosis
 import com.wardy.knockwise.model.Severity
@@ -10,7 +11,7 @@ object DiagnosisParser {
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     @Serializable
-    private data class RawCause(val name: String = "", val confidence: Float = 0f, val reason: String = "")
+    private data class RawCause(val name: String = "", val confidence: Float = 0f, val reason: String = "", val faultType: String? = null)
 
     @Serializable
     private data class RawDiagnosis(
@@ -28,7 +29,7 @@ object DiagnosisParser {
         val raw = json.decodeFromString<RawDiagnosis>(cleaned)
         val causes = raw.causes
             .filter { it.name.isNotBlank() }
-            .map { Cause(it.name.trim(), normaliseConfidence(it.confidence), it.reason.trim()) }
+            .map { Cause(it.name.trim(), normaliseConfidence(it.confidence), it.reason.trim(), FaultType.parse(it.faultType)) }
             .sortedByDescending { it.confidence }
         require(causes.isNotEmpty()) { "No causes in result" }
         val severity = Severity.entries.firstOrNull { it.name.equals(raw.severity.trim(), ignoreCase = true) }

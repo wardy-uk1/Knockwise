@@ -10,7 +10,12 @@ enum class Severity(val label: String) {
 }
 
 @Serializable
-data class Cause(val name: String, val confidence: Float, val reason: String)
+data class Cause(
+    val name: String,
+    val confidence: Float,
+    val reason: String,
+    val faultType: com.wardy.knockwise.fault.FaultType? = null,
+)
 
 @Serializable
 data class Diagnosis(

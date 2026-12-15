@@ -3,6 +3,7 @@ package com.wardy.knockwise.ai
 import com.wardy.knockwise.model.Severity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.wardy.knockwise.fault.resolvedType
 import org.junit.Test
 
 class DiagnosisParserTest {
@@ -50,5 +51,25 @@ class DiagnosisParserTest {
     @Test fun parse_percentConfidence_scaledDown() {
         val d = DiagnosisParser.parse(json(causes = """[{"name":"A","confidence":85,"reason":"r"},{"name":"B","confidence":0.3,"reason":"r"}]""")).getOrThrow()
         assertEquals(0.85f, d.causes[0].confidence, 0.001f)
+    }
+
+    @Test fun parse_readsFaultType() {
+        val d = DiagnosisParser.parse(json(causes = """[{"name":"Lifter","confidence":0.5,"reason":"r","faultType":"LIFTER_TICK"}]""")).getOrThrow()
+        assertEquals(com.wardy.knockwise.fault.FaultType.LIFTER_TICK, d.causes[0].faultType)
+    }
+
+    @Test fun parse_unknownFaultType_fallsBackToMatcher() {
+        val d = DiagnosisParser.parse(json(causes = """[{"name":"Front wheel bearing","confidence":0.5,"reason":"r","faultType":"WOBBLY_THING"}]""")).getOrThrow()
+        assertEquals(com.wardy.knockwise.fault.FaultType.WHEEL_BEARING, d.causes[0].resolvedType())
+    }
+
+    @Test fun parse_lowercaseFaultType_accepted() {
+        val d = DiagnosisParser.parse(json(causes = """[{"name":"x","confidence":0.5,"reason":"r","faultType":"cv_joint"}]""")).getOrThrow()
+        assertEquals(com.wardy.knockwise.fault.FaultType.CV_JOINT, d.causes[0].faultType)
+    }
+
+    @Test fun oldStoredCause_withoutType_usesMatcher() {
+        val c = com.wardy.knockwise.model.Cause("Idler pulley bearing", 0.6f, "r")
+        assertEquals(com.wardy.knockwise.fault.FaultType.PULLEY_BEARING, c.resolvedType())
     }
 }

@@ -107,4 +107,10 @@ class GeminiDiagnosisServiceTest {
         listOf(DiagnosisError.ModelNotFound, DiagnosisError.RateLimited)
             .forEach { assertEquals(it, DiagnosisError.fromKind(it.kind)) }
     }
+
+    @Test fun schema_listsEveryFaultType() {
+        val schema = GeminiDiagnosisService.RESPONSE_SCHEMA.toString()
+        assertTrue(schema.contains("faultType"))
+        com.wardy.knockwise.fault.FaultType.entries.forEach { assertTrue(it.name, schema.contains("\"${it.name}\"")) }
+    }
 }

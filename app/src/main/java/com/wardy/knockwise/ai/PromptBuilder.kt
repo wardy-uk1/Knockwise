@@ -18,6 +18,7 @@ Return JSON only, matching the schema:
 - summary: one or two plain sentences describing the noise you hear.
 - causes: 1 to 5 likely causes, most likely first. Each has a short name, a confidence between 0 and 1, and a one-line reason linking what you hear to that cause.
 - severity: GREEN (monitor it), AMBER (get it checked soon) or RED (stop driving).
+- For each cause, faultType: the closest of ${com.wardy.knockwise.fault.FaultType.entries.joinToString(", ")}. Use OTHER only if none fit.
 - nextChecks: 2 or 3 practical checks a DIY owner can do to confirm or rule out the top causes.
 
 If unsure, give low confidence. Never sound more certain than the audio allows. If the clip has no clear mechanical noise, say so in the summary and use low confidence.

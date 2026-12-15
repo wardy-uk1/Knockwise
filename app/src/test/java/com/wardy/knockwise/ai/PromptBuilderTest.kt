@@ -26,4 +26,6 @@ class PromptBuilderTest {
         assertTrue(prompt.contains("If unsure, give low confidence"))
         assertTrue(prompt.contains("brake, steering, wheel bearing or oil pressure"))
     }
+
+    @Test fun build_asksForFaultType() = assertTrue(PromptBuilder.build(RecordingContext()).contains("faultType"))
 }

@@ -111,6 +111,10 @@ class GeminiDiagnosisService(
                             put("name", str())
                             putJsonObject("confidence") { put("type", "NUMBER"); put("minimum", 0); put("maximum", 1) }
                             put("reason", str())
+                            putJsonObject("faultType") {
+                                put("type", "STRING")
+                                putJsonArray("enum") { com.wardy.knockwise.fault.FaultType.entries.forEach { add(it.name) } }
+                            }
                         }
                         putJsonArray("required") { add("name"); add("confidence"); add("reason") }
                     }
