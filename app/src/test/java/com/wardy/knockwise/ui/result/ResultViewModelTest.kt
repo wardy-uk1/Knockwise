@@ -10,6 +10,7 @@ import com.wardy.knockwise.model.RecordingContext
 import com.wardy.knockwise.ui.MainDispatcherRule
 import com.wardy.knockwise.ui.TestRepo
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.cancel
@@ -84,8 +85,19 @@ class ResultViewModelTest {
 
     @Test fun resolveGone_confirmsParent() = runTest {
         val p = saved(); t.repo.markFixed(p)
+        Thread.sleep(5)
         val c = saved(parentId = p)
         ResultViewModel(c, t.repo).tracked().resolveNow(gone = true)
         assertEquals(FixStatus.CONFIRMED, t.repo.observe(p).first()!!.fixStatus)
+    }
+
+    @Test fun rapidTicks_bothKept() = runTest {
+        val id = saved()
+        val vm = ResultViewModel(id, t.repo).tracked()
+        kotlinx.coroutines.coroutineScope {
+            launch { vm.toggleCheckNow(0) }
+            launch { vm.toggleCheckNow(1) }
+        }
+        assertEquals(setOf(0, 1), t.repo.observe(id).first()!!.checked)
     }
 }

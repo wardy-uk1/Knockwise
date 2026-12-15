@@ -9,6 +9,20 @@ import java.nio.ByteOrder
 
 /** Decodes a recording to 16 kHz mono floats for the spectrogram. Returns null if anything fails. */
 object AudioDecoder {
+    private const val TIME_LIMIT_NS = 8_000_000_000L
+
+    /** Growable float array without boxing (a 30 s clip is over a million samples). */
+    private class FloatBuffer {
+        private var data = FloatArray(1 shl 16)
+        var size = 0
+            private set
+        fun add(v: Float) {
+            if (size == data.size) data = data.copyOf(size * 2)
+            data[size++] = v
+        }
+        fun toArray(): FloatArray = data.copyOf(size)
+    }
+
     fun decodeMono16k(file: File): FloatArray? = runCatching {
         if (!file.exists() || file.length() == 0L) return null
         val extractor = MediaExtractor()
@@ -26,10 +40,13 @@ object AudioDecoder {
             codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
             codec.configure(format, null, null, 0)
             codec.start()
-            val out = ArrayList<Float>(rate * 30)
+            val out = FloatBuffer()
+            val deadline = System.nanoTime() + TIME_LIMIT_NS
             val info = MediaCodec.BufferInfo()
             var inputDone = false
             while (true) {
+                // Some vendor decoders never signal end-of-stream on odd clips: give up rather than spin forever.
+                if (System.nanoTime() > deadline || Thread.currentThread().isInterrupted) break
                 if (!inputDone) {
                     val inIdx = codec.dequeueInputBuffer(10_000)
                     if (inIdx >= 0) {
@@ -65,7 +82,7 @@ object AudioDecoder {
                     if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
                 }
             }
-            Spectrogram.resample(out.toFloatArray(), rate, 16_000)
+            if (out.size == 0) null else Spectrogram.resample(out.toArray(), rate, 16_000)
         } finally {
             runCatching { codec?.stop() }
             codec?.release()

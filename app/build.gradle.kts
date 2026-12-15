@@ -28,10 +28,22 @@ android {
         versionName = "1.1"
     }
 
+    // Release builds are signed with Alan's Knockwise key when KNOCKWISE_KEYSTORE is set (GitHub Actions
+    // secrets), so every release can install over the previous one. Without it they fall back to the debug key.
+    val releaseKeystore = System.getenv("KNOCKWISE_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = releaseKeystore
+            storePassword = System.getenv("KNOCKWISE_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("KNOCKWISE_KEY_ALIAS") ?: "knockwise"
+            keyPassword = System.getenv("KNOCKWISE_KEY_PASSWORD") ?: System.getenv("KNOCKWISE_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

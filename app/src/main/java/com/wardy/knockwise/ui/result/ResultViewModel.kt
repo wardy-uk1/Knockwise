@@ -9,6 +9,10 @@ import com.wardy.knockwise.ui.DraftHolder
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import com.wardy.knockwise.data.followUpPending
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,8 +45,15 @@ class ResultViewModel(
         .flatMapLatest { it?.parentId?.let(repo::observe) ?: flowOf(null) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    suspend fun toggleCheckNow(index: Int) {
-        val current = repo.observe(id).first() ?: return
+    private val checkLock = Mutex()
+
+    /** Whether to ask "Did the noise go away?" on this recording. */
+    val showFollowUp: StateFlow<Boolean> = combine(item, parent) { me, p ->
+        me != null && p != null && followUpPending(me.createdAt, p.fixStatus, p.fixedAt)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    suspend fun toggleCheckNow(index: Int) = checkLock.withLock {
+        val current = repo.observe(id).first() ?: return@withLock
         repo.setChecked(id, index, index !in current.checked)
     }
 

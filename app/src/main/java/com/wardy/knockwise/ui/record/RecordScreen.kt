@@ -81,16 +81,20 @@ fun RecordScreen(onOutcome: (RecordOutcome) -> Unit, onBack: () -> Unit) {
     val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) vm.onBackgrounded()
+            // Rotation also stops the screen briefly; only a real trip to the background ends the recording.
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && (context as? Activity)?.isChangingConfigurations != true) {
+                vm.onBackgrounded()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     val busy = state is RecordUiState.Saving || state is RecordUiState.Analysing
-    androidx.activity.compose.BackHandler(enabled = busy) {
-        android.widget.Toast.makeText(context, "Recording saved — find it in History", android.widget.Toast.LENGTH_LONG).show()
+    val leave = {
+        if (busy) android.widget.Toast.makeText(context, "Recording saved — find it in History", android.widget.Toast.LENGTH_LONG).show()
         onBack()
     }
+    androidx.activity.compose.BackHandler(enabled = busy) { leave() }
 
     LaunchedEffect(state) {
         when (val s = state) {
@@ -103,7 +107,7 @@ fun RecordScreen(onOutcome: (RecordOutcome) -> Unit, onBack: () -> Unit) {
 
     Scaffold(topBar = {
         TopAppBar(title = { Text("Record") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
+            navigationIcon = { IconButton(onClick = leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } })
     }) { pad ->
         Column(
             Modifier.padding(pad).fillMaxSize().padding(24.dp),

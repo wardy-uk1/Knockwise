@@ -18,6 +18,10 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 
+/** A re-recording only answers "did the noise go away?" if it was made after the fault was marked fixed. */
+fun followUpPending(childCreatedAt: Long, parentStatus: FixStatus, parentFixedAt: Long?): Boolean =
+    parentStatus == FixStatus.FIXED && parentFixedAt != null && childCreatedAt > parentFixedAt
+
 data class RecordingItem(
     val id: Long,
     val createdAt: Long,
@@ -30,6 +34,7 @@ data class RecordingItem(
     val checked: Set<Int> = emptySet(),
     val fixStatus: FixStatus = FixStatus.OPEN,
     val parentId: Long? = null,
+    val fixedAt: Long? = null,
 ) {
     val title: String get() = diagnosis?.causes?.firstOrNull()?.name ?: "Unanalysed recording"
 }
@@ -82,15 +87,28 @@ class RecordingRepository(
         dao.update(e.copy(checkedJson = json.encodeToString(SetSerializer(Int.serializer()), set)))
     }
 
-    suspend fun markFixed(id: Long) = setStatus(id, from = FixStatus.OPEN, to = FixStatus.FIXED)
+    suspend fun markFixed(id: Long) {
+        val e = dao.get(id) ?: return
+        if (e.fixStatus == FixStatus.OPEN) dao.update(e.copy(fixStatus = FixStatus.FIXED, fixedAt = clock()))
+    }
 
-    suspend fun undoFixed(id: Long) = setStatus(id, from = FixStatus.FIXED, to = FixStatus.OPEN)
+    suspend fun undoFixed(id: Long) {
+        val e = dao.get(id) ?: return
+        if (e.fixStatus == FixStatus.FIXED) dao.update(e.copy(fixStatus = FixStatus.OPEN, fixedAt = null))
+    }
+
+    /** True if this recording re-records a fault marked fixed, and was made after it was marked fixed. */
+    suspend fun isFollowUpPending(childId: Long): Boolean {
+        val child = dao.get(childId) ?: return false
+        val parent = child.parentId?.let { dao.get(it) } ?: return false
+        return followUpPending(child.createdAt, parent.fixStatus, parent.fixedAt)
+    }
 
     /** Answer to "Did the noise go away?" on a re-recording of a fault marked fixed. */
     suspend fun resolveFollowUp(childId: Long, gone: Boolean) {
         val child = dao.get(childId) ?: return
         val parent = child.parentId?.let { dao.get(it) } ?: return
-        if (parent.fixStatus != FixStatus.FIXED) return
+        if (!followUpPending(child.createdAt, parent.fixStatus, parent.fixedAt)) return
         if (gone) {
             dao.update(parent.copy(fixStatus = FixStatus.CONFIRMED))
             dao.update(child.copy(fixStatus = FixStatus.CONFIRMED))
@@ -99,10 +117,6 @@ class RecordingRepository(
         }
     }
 
-    private suspend fun setStatus(id: Long, from: FixStatus, to: FixStatus) {
-        val e = dao.get(id) ?: return
-        if (e.fixStatus == from) dao.update(e.copy(fixStatus = to))
-    }
 
     private fun decodeChecked(s: String?): Set<Int> =
         s?.let { runCatching { json.decodeFromString(SetSerializer(Int.serializer()), it) }.getOrNull() } ?: emptySet()
@@ -127,6 +141,7 @@ class RecordingRepository(
         checked = decodeChecked(e.checkedJson),
         fixStatus = e.fixStatus,
         parentId = e.parentId,
+        fixedAt = e.fixedAt,
     )
 
     companion object { const val MIME_TYPE = "audio/aac" }

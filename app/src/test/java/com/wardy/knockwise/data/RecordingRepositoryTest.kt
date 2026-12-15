@@ -146,6 +146,7 @@ class RecordingRepositoryTest {
 
     @Test fun followUp_gone_confirmsBoth() = runTest {
         val p = repo.saveClip(temp(), 5_000, RecordingContext()); repo.markFixed(p)
+        now += 1
         val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
         repo.resolveFollowUp(c, gone = true)
         assertEquals(FixStatus.CONFIRMED, repo.observe(p).first()!!.fixStatus)
@@ -154,6 +155,7 @@ class RecordingRepositoryTest {
 
     @Test fun followUp_stillThere_reopensParent() = runTest {
         val p = repo.saveClip(temp(), 5_000, RecordingContext()); repo.markFixed(p)
+        now += 1
         val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
         repo.resolveFollowUp(c, gone = false)
         assertEquals(FixStatus.OPEN, repo.observe(p).first()!!.fixStatus)
@@ -165,5 +167,21 @@ class RecordingRepositoryTest {
         repo.delete(p)
         repo.resolveFollowUp(c, gone = true)
         assertEquals(FixStatus.OPEN, repo.observe(c).first()!!.fixStatus)
+    }
+
+    @Test fun followUp_childRecordedBeforeFix_isNotEligible() = runTest {
+        now = 1_000; val p = repo.saveClip(temp(), 5_000, RecordingContext())
+        now = 2_000; val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
+        now = 3_000; repo.markFixed(p)
+        assertFalse(repo.isFollowUpPending(c))
+        repo.resolveFollowUp(c, gone = true)
+        assertEquals(FixStatus.FIXED, repo.observe(p).first()!!.fixStatus)
+    }
+
+    @Test fun followUp_childRecordedAfterFix_isEligible() = runTest {
+        now = 1_000; val p = repo.saveClip(temp(), 5_000, RecordingContext())
+        now = 2_000; repo.markFixed(p)
+        now = 3_000; val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
+        assertTrue(repo.isFollowUpPending(c))
     }
 }

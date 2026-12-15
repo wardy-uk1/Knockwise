@@ -21,4 +21,5 @@ data class RecordingEntity(
     val checkedJson: String? = null,
     @ColumnInfo(defaultValue = "OPEN") val fixStatus: FixStatus = FixStatus.OPEN,
     val parentId: Long? = null,
+    val fixedAt: Long? = null,
 )

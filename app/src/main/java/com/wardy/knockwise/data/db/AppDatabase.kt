@@ -21,6 +21,7 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE recordings ADD COLUMN checkedJson TEXT")
                 db.execSQL("ALTER TABLE recordings ADD COLUMN fixStatus TEXT NOT NULL DEFAULT 'OPEN'")
                 db.execSQL("ALTER TABLE recordings ADD COLUMN parentId INTEGER")
+                db.execSQL("ALTER TABLE recordings ADD COLUMN fixedAt INTEGER")
             }
         }
     }

@@ -59,9 +59,13 @@ object Spectrogram {
         }
     }
 
-    /** Linear-interpolation resample. */
-    fun resample(samples: FloatArray, fromRate: Int, toRate: Int): FloatArray {
-        if (fromRate == toRate || samples.isEmpty()) return samples
+    /**
+     * Resample with linear interpolation. When downsampling, a windowed-sinc low-pass filter runs first,
+     * so sounds above the new Nyquist (e.g. a 10 kHz squeal) don't fold into the picture.
+     */
+    fun resample(input: FloatArray, fromRate: Int, toRate: Int): FloatArray {
+        if (fromRate == toRate || input.isEmpty()) return input
+        val samples = if (toRate < fromRate) lowPass(input, 0.45 * toRate / fromRate) else input
         val outLen = (samples.size.toLong() * toRate / fromRate).toInt()
         val ratio = fromRate.toDouble() / toRate
         return FloatArray(outLen) { i ->
@@ -70,6 +74,27 @@ object Spectrogram {
             val b = (a + 1).coerceAtMost(samples.size - 1)
             val t = (pos - a).toFloat()
             samples[a] * (1 - t) + samples[b] * t
+        }
+    }
+
+    /** FIR low-pass, cutoff as a fraction of the sample rate, Blackman-windowed sinc. */
+    private fun lowPass(x: FloatArray, cutoff: Double, taps: Int = 101): FloatArray {
+        val m = taps - 1
+        val h = DoubleArray(taps) { n ->
+            val k = n - m / 2.0
+            val sinc = if (k == 0.0) 2 * cutoff else kotlin.math.sin(2 * PI * cutoff * k) / (PI * k)
+            sinc * (0.42 - 0.5 * cos(2 * PI * n / m) + 0.08 * cos(4 * PI * n / m))
+        }
+        val sum = h.sum()
+        for (i in h.indices) h[i] /= sum
+        val half = m / 2
+        return FloatArray(x.size) { i ->
+            var acc = 0.0
+            for (j in 0 until taps) {
+                val idx = i + j - half
+                if (idx in x.indices) acc += x[idx] * h[j]
+            }
+            acc.toFloat()
         }
     }
 }

@@ -33,10 +33,26 @@ jobs:
       - name: Run tests
         run: gradle --console=plain testDebugUnitTest
 
+      - name: Load signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KNOCKWISE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Missing KNOCKWISE_KEYSTORE_BASE64 secret. Releases must be signed with the Knockwise key so they install over older versions."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/knockwise.jks"
+          echo "KNOCKWISE_KEYSTORE=$RUNNER_TEMP/knockwise.jks" >> "$GITHUB_ENV"
+
       - name: Build release APK
+        env:
+          KNOCKWISE_KEYSTORE_PASSWORD: ${{ secrets.KNOCKWISE_KEYSTORE_PASSWORD }}
+          KNOCKWISE_KEY_ALIAS: knockwise
         run: |
           gradle --console=plain assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "Knockwise-${VERSION}.apk"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          "$APKSIGNER" verify --print-certs "Knockwise-${VERSION}.apk" | grep "CN=Knockwise"
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2

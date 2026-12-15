@@ -38,5 +38,6 @@ class KnockwiseApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         com.wardy.knockwise.data.TempCleaner.clean(cacheDir)
+        com.wardy.knockwise.report.ShareReport.clearOld(cacheDir)
     }
 }

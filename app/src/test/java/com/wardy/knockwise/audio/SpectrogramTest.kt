@@ -31,4 +31,13 @@ class SpectrogramTest {
     @Test fun compute_tooShort_givesNoFrames() = assertEquals(0, Spectrogram.compute(FloatArray(100)).size)
 
     @Test fun resample_halvesLength() = assertEquals(8_000, Spectrogram.resample(FloatArray(16_000), 32_000, 16_000).size)
+
+    @Test fun resample_filtersAboveNewNyquist() {
+        // A 10 kHz tone recorded at 48 kHz must not fold down into the 0–8 kHz picture.
+        val tone = sine(10_000.0, 48_000, rate = 48_000)
+        val down = Spectrogram.resample(tone, 48_000, 16_000)
+        val loud = Spectrogram.compute(sine(1_000.0, 16_000)).maxOf { f -> f.max() }
+        val folded = Spectrogram.compute(down).maxOf { f -> f.max() }
+        assertTrue("folded $folded vs $loud", folded < loud - 20f)
+    }
 }

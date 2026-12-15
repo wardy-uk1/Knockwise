@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 2,
-    "identityHash": "f23a0d73f4caf26e35c10f393b9e6f9a",
+    "identityHash": "67b3c43c914ee7a90f51e9dcee421fdc",
     "entities": [
       {
         "tableName": "recordings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `createdAt` INTEGER NOT NULL, `audioPath` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `contextJson` TEXT NOT NULL, `status` TEXT NOT NULL, `diagnosisJson` TEXT, `errorKind` TEXT, `checkedJson` TEXT, `fixStatus` TEXT NOT NULL DEFAULT 'OPEN', `parentId` INTEGER)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `createdAt` INTEGER NOT NULL, `audioPath` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `contextJson` TEXT NOT NULL, `status` TEXT NOT NULL, `diagnosisJson` TEXT, `errorKind` TEXT, `checkedJson` TEXT, `fixStatus` TEXT NOT NULL DEFAULT 'OPEN', `parentId` INTEGER, `fixedAt` INTEGER)",
         "fields": [
           {
             "fieldPath": "id",
@@ -70,6 +70,11 @@
             "fieldPath": "parentId",
             "columnName": "parentId",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "fixedAt",
+            "columnName": "fixedAt",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -82,7 +87,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f23a0d73f4caf26e35c10f393b9e6f9a')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '67b3c43c914ee7a90f51e9dcee421fdc')"
     ]
   }
 }

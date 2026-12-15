@@ -74,7 +74,7 @@ fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit, onRecordA
     val item by vm.item.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val retryError by vm.retryError.collectAsStateWithLifecycle()
-    val parent by vm.parent.collectAsStateWithLifecycle()
+    val showFollowUp by vm.showFollowUp.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
     var shareMenu by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
@@ -109,8 +109,7 @@ fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit, onRecordA
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val d = it.diagnosis
-            val p = parent
-            if (p != null && p.fixStatus == FixStatus.FIXED) FollowUpBanner(onGone = { vm.resolve(true) }, onStill = { vm.resolve(false) })
+            if (showFollowUp) FollowUpBanner(onGone = { vm.resolve(true) }, onStill = { vm.resolve(false) })
             if (it.status == Status.DONE && d != null) {
                 DiagnosisView(d, it.checked, vm::toggleCheck)
                 FixStatusView(it.fixStatus, onFixed = vm::markFixed, onUndo = vm::undoFixed,
