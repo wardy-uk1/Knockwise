@@ -149,6 +149,11 @@ fun SeverityBanner(d: Diagnosis) {
 private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Unit, where: Where?) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
     SeverityBanner(d)
+    d.provider?.let {
+        Text(if (it.startsWith("Asked")) it else "Analysed by $it", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    d.notes.forEach { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     if (d.summary.isNotBlank()) Text(d.summary, style = MaterialTheme.typography.bodyLarge)
     Text("Likely causes", style = MaterialTheme.typography.titleMedium)
     d.causes.forEachIndexed { i, cause ->
@@ -161,6 +166,10 @@ private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Un
                         Text("${i + 1}. ${cause.name}", style = MaterialTheme.typography.titleMedium)
                         Text("${(cause.confidence * 100).toInt()}% · tap the picture to see it", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (cause.agreedBy.isNotEmpty()) Text(
+                            cause.agreedBy.joinToString("  ") { "$it ✓" } + "  (${cause.agreedBy.size} of ${d.opinions.size.coerceAtLeast(cause.agreedBy.size)})",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+                        )
                     }
                 }
                 LinearProgressIndicator(progress = { cause.confidence }, modifier = Modifier.fillMaxWidth().height(10.dp))
@@ -172,6 +181,20 @@ private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Un
         d.causes.getOrNull(i)?.let { cause ->
             val type = cause.resolvedType()
             FaultDetailDialog(cause.name, type, FaultCatalog.areaFor(type, where), onDismiss = { open = null })
+        }
+    }
+    if (d.opinions.isNotEmpty()) {
+        Text("What each AI said", style = MaterialTheme.typography.titleMedium)
+        d.opinions.forEach { o ->
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(o.provider, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(o.severity.label, color = o.severity.color(), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    o.topCauses.forEachIndexed { k, name -> Text("${k + 1}. $name", style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
         }
     }
     if (d.nextChecks.isNotEmpty()) {
@@ -220,7 +243,7 @@ private fun NotAnalysed(item: RecordingItem, busy: Boolean, retryError: Diagnosi
     val error = retryError ?: item.error
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(error?.let(ErrorText::of) ?: "This recording hasn't been analysed yet.", style = MaterialTheme.typography.titleMedium,
+            Text(error?.let { ErrorText.of(it, item.errorProvider) } ?: "This recording hasn't been analysed yet.", style = MaterialTheme.typography.titleMedium,
                 color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(32.dp)); Text("Listening…")

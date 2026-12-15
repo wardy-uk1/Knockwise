@@ -43,4 +43,17 @@ class ReportTextTest {
 
     @Test fun text_includesDisclaimer() =
         assertTrue(ReportText.build(item()).contains("A guide, not a mechanic's diagnosis."))
+
+    @Test fun reportText_showsProviderAndAgreement() {
+        val merged = d.copy(provider = "Asked 3 AIs",
+            causes = listOf(d.causes[0].copy(agreedBy = listOf("Gemini", "ChatGPT"))),
+            notes = listOf("Mistral failed: no connection"))
+        val t = ReportText.build(item(diagnosis = merged))
+        assertTrue(t.contains("Asked 3 AIs"))
+        assertTrue(t.contains("agreed by Gemini, ChatGPT"))
+        assertTrue(t.contains("Mistral failed: no connection"))
+    }
+
+    @Test fun reportText_singleProvider() =
+        assertTrue(ReportText.build(item(diagnosis = d.copy(provider = "Gemini"))).contains("Analysed by Gemini"))
 }

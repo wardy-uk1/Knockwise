@@ -16,13 +16,15 @@ object ReportText {
             appendLine("Not analysed yet")
         } else {
             appendLine("Status: " + item.fixStatus.label())
+            d.provider?.let { appendLine(if (it.startsWith("Asked")) it else "Analysed by $it") }
             appendLine()
             appendLine("Severity: " + d.severity.label)
             if (d.summary.isNotBlank()) appendLine(d.summary)
             appendLine()
             appendLine("Likely causes:")
             d.causes.forEachIndexed { i, c ->
-                appendLine("${i + 1}. ${c.name} — ${(c.confidence * 100).toInt()}%")
+                appendLine("${i + 1}. ${c.name} — ${(c.confidence * 100).toInt()}%" +
+                    if (c.agreedBy.isNotEmpty()) " (agreed by ${c.agreedBy.joinToString(", ")})" else "")
                 if (c.reason.isNotBlank()) appendLine("   ${c.reason}")
             }
             if (d.nextChecks.isNotEmpty()) {
@@ -30,6 +32,10 @@ object ReportText {
                 appendLine("Checks:")
                 d.nextChecks.forEachIndexed { i, check -> appendLine((if (i in item.checked) "[x] " else "[ ] ") + check) }
             }
+        }
+        d?.notes?.takeIf { it.isNotEmpty() }?.let { notes ->
+            appendLine()
+            notes.forEach { appendLine(it) }
         }
         val answers = item.ctx.describe()
         if (answers.isNotEmpty()) {

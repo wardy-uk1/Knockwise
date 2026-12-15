@@ -2,6 +2,7 @@ package com.wardy.knockwise.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wardy.knockwise.ai.AiProvider
 import com.wardy.knockwise.data.ApiKeyStore
 import com.wardy.knockwise.data.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,42 +12,69 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class SettingsUiState(val hasKey: Boolean = false, val modelName: String = "", val maxSeconds: Int = 20)
+data class SettingsUiState(
+    val defaultProvider: AiProvider = AiProvider.GEMINI,
+    val askAll: Boolean = false,
+    val keyed: Set<AiProvider> = emptySet(),
+    val models: Map<AiProvider, String> = emptyMap(),
+    val maxSeconds: Int = 20,
+) {
+    /** Whether the default AI has a key (kept for v1.x callers). */
+    val hasKey: Boolean get() = defaultProvider in keyed
+    val modelName: String get() = models[AiProvider.GEMINI].orEmpty()
+}
 
 class SettingsViewModel(private val keys: ApiKeyStore, private val settings: SettingsRepository) : ViewModel() {
-    private val hasKey = MutableStateFlow(false)
+    private val keyed = MutableStateFlow<Set<AiProvider>>(emptySet())
+    private val models = combine(AiProvider.entries.map { p -> settings.modelFor(p) }) { arr ->
+        AiProvider.entries.zip(arr.toList()).toMap()
+    }
 
-    val state: StateFlow<SettingsUiState> = combine(hasKey, settings.modelName, settings.maxSeconds) { k, m, s ->
-        SettingsUiState(k, m, s)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
+    val state: StateFlow<SettingsUiState> = combine(
+        settings.defaultProvider, settings.askAll, keyed, models, settings.maxSeconds,
+    ) { p, all, k, m, s -> SettingsUiState(p, all, k, m, s) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
     /** True once the initial key check has finished (lets tests wait for it). */
     val loaded = MutableStateFlow(false)
 
-    init { viewModelScope.launch { hasKey.value = keys.get() != null; loaded.value = true } }
-
-    suspend fun saveKey(key: String) {
-        keys.set(key)
-        hasKey.value = keys.get() != null
-    }
-
     /** Message shown after a save ("Key saved", or why it failed). */
     val message = MutableStateFlow<String?>(null)
 
-    fun onSaveKey(key: String) {
+    init { viewModelScope.launch { refreshKeys(); loaded.value = true } }
+
+    private suspend fun refreshKeys() { keyed.value = keys.configured().toSet() }
+
+    suspend fun saveKey(provider: AiProvider, key: String) {
+        keys.set(provider, key)
+        refreshKeys()
+    }
+
+    suspend fun saveModel(provider: AiProvider, name: String) = settings.setModel(provider, name)
+    suspend fun selectProviderNow(p: AiProvider) = settings.setDefaultProvider(p)
+    suspend fun setAskAllNow(on: Boolean) = settings.setAskAll(on)
+
+    // Gemini shorthands from v1.x.
+    suspend fun saveKey(key: String) = saveKey(AiProvider.GEMINI, key)
+    suspend fun saveModel(name: String) = saveModel(AiProvider.GEMINI, name)
+    suspend fun setMaxSeconds(seconds: Int) = settings.setMaxSeconds(seconds)
+
+    fun onSaveKey(provider: AiProvider, key: String) {
         viewModelScope.launch {
             message.value = try {
-                saveKey(key)
-                if (key.isBlank()) "Key cleared" else "Key saved"
+                saveKey(provider, key)
+                if (key.isBlank()) "${provider.displayName} key cleared" else "${provider.displayName} key saved"
             } catch (e: Exception) {
                 "Couldn't save the key on this phone"
             }
         }
     }
 
-    fun onSaveModel(name: String) { viewModelScope.launch { saveModel(name); message.value = "Model saved" } }
+    fun onSaveKey(key: String) = onSaveKey(AiProvider.GEMINI, key)
+    fun onSaveModel(provider: AiProvider, name: String) {
+        viewModelScope.launch { saveModel(provider, name); message.value = "${provider.displayName} model saved" }
+    }
+    fun onSelectProvider(p: AiProvider) { viewModelScope.launch { selectProviderNow(p) } }
+    fun onSetAskAll(on: Boolean) { viewModelScope.launch { setAskAllNow(on) } }
     fun onSetMaxSeconds(seconds: Int) { viewModelScope.launch { setMaxSeconds(seconds) } }
-
-    suspend fun saveModel(name: String) = settings.setModelName(name)
-    suspend fun setMaxSeconds(seconds: Int) = settings.setMaxSeconds(seconds)
 }

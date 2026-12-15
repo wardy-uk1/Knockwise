@@ -60,6 +60,27 @@ class SettingsViewModelTest {
     @Test fun settings_onSaveKey_confirms() = runTest {
         val vm = vm()
         vm.onSaveKey("AIza")
-        assertEquals("Key saved", vm.message.first { it != null })
+        assertEquals("Gemini key saved", vm.message.first { it != null })
+    }
+
+    @Test fun selectProvider_andAskAll() = runTest {
+        val settings = SettingsRepository(tempDataStore())
+        val vm = vm(settings = settings)
+        vm.selectProviderNow(com.wardy.knockwise.ai.AiProvider.CLAUDE)
+        vm.setAskAllNow(true)
+        assertEquals(com.wardy.knockwise.ai.AiProvider.CLAUDE, settings.defaultProvider.first())
+        assertTrue(settings.askAll.first())
+        assertEquals(com.wardy.knockwise.ai.AiProvider.CLAUDE, vm.state.first { it.defaultProvider == com.wardy.knockwise.ai.AiProvider.CLAUDE }.defaultProvider)
+    }
+
+    @Test fun perProviderKey_andModel() = runTest {
+        val keys = ApiKeyStore(tempDataStore(), FakeCrypto())
+        val settings = SettingsRepository(tempDataStore())
+        val vm = vm(keys, settings)
+        vm.saveKey(com.wardy.knockwise.ai.AiProvider.MISTRAL, "m-1")
+        vm.saveModel(com.wardy.knockwise.ai.AiProvider.MISTRAL, "voxtral-mini-latest")
+        assertEquals("m-1", keys.get(com.wardy.knockwise.ai.AiProvider.MISTRAL))
+        assertEquals("voxtral-mini-latest", settings.modelFor(com.wardy.knockwise.ai.AiProvider.MISTRAL).first())
+        assertTrue(com.wardy.knockwise.ai.AiProvider.MISTRAL in vm.state.first { com.wardy.knockwise.ai.AiProvider.MISTRAL in it.keyed }.keyed)
     }
 }
