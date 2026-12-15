@@ -91,7 +91,8 @@ class RecordViewModel(
         }
         _state.value = RecordUiState.Saving
         viewModelScope.launch {
-            val id = repo.saveClip(file, duration, draft.context)
+            val id = repo.saveClip(file, duration, draft.context, draft.parentId)
+            draft.parentId = null
             if (keys.get() == null) {
                 _state.value = RecordUiState.NeedsKey(id)
                 return@launch

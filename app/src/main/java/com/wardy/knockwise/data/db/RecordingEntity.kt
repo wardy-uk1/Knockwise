@@ -1,9 +1,12 @@
 package com.wardy.knockwise.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
 enum class Status { PENDING, DONE, FAILED }
+
+enum class FixStatus { OPEN, FIXED, CONFIRMED }
 
 @Entity(tableName = "recordings")
 data class RecordingEntity(
@@ -15,4 +18,7 @@ data class RecordingEntity(
     val status: Status,
     val diagnosisJson: String? = null,
     val errorKind: String? = null,
+    val checkedJson: String? = null,
+    @ColumnInfo(defaultValue = "OPEN") val fixStatus: FixStatus = FixStatus.OPEN,
+    val parentId: Long? = null,
 )

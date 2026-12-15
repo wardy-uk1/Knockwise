@@ -39,6 +39,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // Room migration tests (Robolectric) read the exported schemas from the debug assets.
+    sourceSets["debug"].assets.srcDir("$projectDir/schemas")
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
@@ -80,5 +82,6 @@ dependencies {
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.room.testing)
     robolectricAndroidAll("org.robolectric:android-all-instrumented:15-robolectric-14663667-i7")
 }

@@ -2,6 +2,7 @@ package com.wardy.knockwise.data
 
 import com.wardy.knockwise.ai.DiagnosisError
 import com.wardy.knockwise.ai.DiagnosisService
+import com.wardy.knockwise.data.db.FixStatus
 import com.wardy.knockwise.data.db.RecordingDao
 import com.wardy.knockwise.data.db.RecordingEntity
 import com.wardy.knockwise.data.db.Status
@@ -12,6 +13,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 
@@ -24,6 +27,9 @@ data class RecordingItem(
     val status: Status,
     val diagnosis: Diagnosis?,
     val error: DiagnosisError?,
+    val checked: Set<Int> = emptySet(),
+    val fixStatus: FixStatus = FixStatus.OPEN,
+    val parentId: Long? = null,
 ) {
     val title: String get() = diagnosis?.causes?.firstOrNull()?.name ?: "Unanalysed recording"
 }
@@ -37,7 +43,7 @@ class RecordingRepository(
     private val json = Json { ignoreUnknownKeys = true }
     private val clipsDir get() = File(filesDir, "clips").apply { mkdirs() }
 
-    suspend fun saveClip(tempFile: File, durationMs: Long, ctx: RecordingContext): Long = withContext(Dispatchers.IO + NonCancellable) {
+    suspend fun saveClip(tempFile: File, durationMs: Long, ctx: RecordingContext, parentId: Long? = null): Long = withContext(Dispatchers.IO + NonCancellable) {
         val createdAt = clock()
         val dest = File(clipsDir, "clip-$createdAt-${System.nanoTime()}.aac")
         if (!tempFile.renameTo(dest)) {
@@ -48,6 +54,7 @@ class RecordingRepository(
             RecordingEntity(
                 createdAt = createdAt, audioPath = dest.absolutePath, durationMs = durationMs,
                 contextJson = json.encodeToString(RecordingContext.serializer(), ctx), status = Status.PENDING,
+                parentId = parentId,
             )
         )
     }
@@ -69,6 +76,37 @@ class RecordingRepository(
         return result.recoverCatching { throw (it as? DiagnosisError ?: DiagnosisError.Unreadable) }
     }
 
+    suspend fun setChecked(id: Long, index: Int, checked: Boolean) {
+        val e = dao.get(id) ?: return
+        val set = decodeChecked(e.checkedJson).let { if (checked) it + index else it - index }
+        dao.update(e.copy(checkedJson = json.encodeToString(SetSerializer(Int.serializer()), set)))
+    }
+
+    suspend fun markFixed(id: Long) = setStatus(id, from = FixStatus.OPEN, to = FixStatus.FIXED)
+
+    suspend fun undoFixed(id: Long) = setStatus(id, from = FixStatus.FIXED, to = FixStatus.OPEN)
+
+    /** Answer to "Did the noise go away?" on a re-recording of a fault marked fixed. */
+    suspend fun resolveFollowUp(childId: Long, gone: Boolean) {
+        val child = dao.get(childId) ?: return
+        val parent = child.parentId?.let { dao.get(it) } ?: return
+        if (parent.fixStatus != FixStatus.FIXED) return
+        if (gone) {
+            dao.update(parent.copy(fixStatus = FixStatus.CONFIRMED))
+            dao.update(child.copy(fixStatus = FixStatus.CONFIRMED))
+        } else {
+            dao.update(parent.copy(fixStatus = FixStatus.OPEN))
+        }
+    }
+
+    private suspend fun setStatus(id: Long, from: FixStatus, to: FixStatus) {
+        val e = dao.get(id) ?: return
+        if (e.fixStatus == from) dao.update(e.copy(fixStatus = to))
+    }
+
+    private fun decodeChecked(s: String?): Set<Int> =
+        s?.let { runCatching { json.decodeFromString(SetSerializer(Int.serializer()), it) }.getOrNull() } ?: emptySet()
+
     fun observeAll(): Flow<List<RecordingItem>> = dao.observeAll().map { list -> list.map(::toItem) }
 
     fun observe(id: Long): Flow<RecordingItem?> = dao.observe(id).map { it?.let(::toItem) }
@@ -86,6 +124,9 @@ class RecordingRepository(
         ctx = decodeCtx(e.contextJson), status = e.status,
         diagnosis = e.diagnosisJson?.let { runCatching { json.decodeFromString(Diagnosis.serializer(), it) }.getOrNull() },
         error = if (e.status == Status.FAILED) DiagnosisError.fromKind(e.errorKind) else null,
+        checked = decodeChecked(e.checkedJson),
+        fixStatus = e.fixStatus,
+        parentId = e.parentId,
     )
 
     companion object { const val MIME_TYPE = "audio/aac" }

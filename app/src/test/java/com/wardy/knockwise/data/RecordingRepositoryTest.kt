@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.wardy.knockwise.ai.DiagnosisError
 import com.wardy.knockwise.ai.DiagnosisService
 import com.wardy.knockwise.data.db.AppDatabase
+import com.wardy.knockwise.data.db.FixStatus
 import com.wardy.knockwise.data.db.Status
 import com.wardy.knockwise.model.Cause
 import com.wardy.knockwise.model.Diagnosis
@@ -121,5 +122,48 @@ class RecordingRepositoryTest {
         repo.observe(id).first()!!.audioFile.delete()
         assertTrue(repo.analyse(id).exceptionOrNull() is DiagnosisError.Unreadable)
         assertEquals(Status.FAILED, repo.observe(id).first()!!.status)
+    }
+
+    @Test fun setChecked_roundTrips() = runTest {
+        val id = repo.saveClip(temp(), 5_000, RecordingContext())
+        repo.setChecked(id, 1, true); repo.setChecked(id, 2, true); repo.setChecked(id, 1, false)
+        assertEquals(setOf(2), repo.observe(id).first()!!.checked)
+    }
+
+    @Test fun markFixed_thenUndo() = runTest {
+        val id = repo.saveClip(temp(), 5_000, RecordingContext())
+        repo.markFixed(id)
+        assertEquals(FixStatus.FIXED, repo.observe(id).first()!!.fixStatus)
+        repo.undoFixed(id)
+        assertEquals(FixStatus.OPEN, repo.observe(id).first()!!.fixStatus)
+    }
+
+    @Test fun saveClip_storesParentId() = runTest {
+        val p = repo.saveClip(temp(), 5_000, RecordingContext())
+        val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
+        assertEquals(p, repo.observe(c).first()!!.parentId)
+    }
+
+    @Test fun followUp_gone_confirmsBoth() = runTest {
+        val p = repo.saveClip(temp(), 5_000, RecordingContext()); repo.markFixed(p)
+        val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
+        repo.resolveFollowUp(c, gone = true)
+        assertEquals(FixStatus.CONFIRMED, repo.observe(p).first()!!.fixStatus)
+        assertEquals(FixStatus.CONFIRMED, repo.observe(c).first()!!.fixStatus)
+    }
+
+    @Test fun followUp_stillThere_reopensParent() = runTest {
+        val p = repo.saveClip(temp(), 5_000, RecordingContext()); repo.markFixed(p)
+        val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
+        repo.resolveFollowUp(c, gone = false)
+        assertEquals(FixStatus.OPEN, repo.observe(p).first()!!.fixStatus)
+    }
+
+    @Test fun followUp_parentDeleted_noCrash() = runTest {
+        val p = repo.saveClip(temp(), 5_000, RecordingContext())
+        val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
+        repo.delete(p)
+        repo.resolveFollowUp(c, gone = true)
+        assertEquals(FixStatus.OPEN, repo.observe(c).first()!!.fixStatus)
     }
 }
