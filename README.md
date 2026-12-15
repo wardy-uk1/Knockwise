@@ -8,6 +8,11 @@ Record a noise your car is making, answer a few quick questions, and Google Gemi
 
 Every recording is saved, so you can play it back later or compare two recordings side by side.
 
+You can also:
+- tick off the suggested checks as you work through them
+- mark a fault as fixed, then record again to confirm the noise has gone
+- share a PDF report (with a spectrogram picture and the sound clip), or just the text, with a mechanic or a forum
+
 > A guide, not a mechanic's diagnosis. Brake, steering, wheel bearing and oil pressure noises are always shown as amber or red.
 
 ## Get a Gemini API key (free)

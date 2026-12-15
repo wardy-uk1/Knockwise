@@ -1,19 +1,16 @@
-First release of Knockwise: record a car noise, answer a few quick questions, and Google Gemini suggests what's wrong.
+Knockwise 1.1, the garage release.
 
-**Install:** download `Knockwise-1.0.apk` below, open it on your phone and allow "install unknown apps". Needs Android 8 or newer.
+**Install:** download the APK below and open it on your phone. This build is signed with a new test key, so if Android says it can't update, uninstall 1.0 first (this removes saved recordings).
 
-**First run:** tap the gear icon and paste a free Gemini API key from https://aistudio.google.com/apikey
+**New**
+- **Checklist:** tick off "what to check next" on any result, and use **Record again** to re-record with the same answers
+- **Fix-it tracking:** mark a fault as fixed, then **Record again to confirm**. If the noise has gone, it becomes *Confirmed ✓*. History has an **Open faults** filter.
+- **Share:** send a PDF report with a spectrogram picture plus the sound clip, or just the text, to a mechanic, WhatsApp or a forum
 
-**What it does**
-- Guided questions: where the noise is, when you hear it, and whether it follows engine or road speed
-- Records 5–30 seconds (20 by default)
-- Ranked likely causes with confidence, a green / amber / red severity, and 2–3 checks to do next
-- Brake, steering, bearing and oil-pressure noises are never shown as green
-- History of every recording, with side-by-side compare and "Play A then B"
-
-**Known limits**
-- First release, not yet tried on many phones
-- Switching apps mid-recording can leave a silent clip
-- Signed with a test key, so a version you build yourself must replace it with an uninstall first
+**Fixes**
+- Leaving the app mid-recording now stops the recording instead of saving a silent clip
+- Your answers survive if Android closes the app
+- Pressing Back while it's analysing tells you the recording was saved
+- The timer shows your chosen length straight away
 
 A guide, not a mechanic's diagnosis.
