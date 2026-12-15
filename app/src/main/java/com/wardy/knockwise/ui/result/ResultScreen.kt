@@ -57,6 +57,11 @@ import com.wardy.knockwise.ai.DiagnosisError
 import com.wardy.knockwise.audio.AudioPlayer
 import com.wardy.knockwise.data.RecordingItem
 import com.wardy.knockwise.data.db.FixStatus
+import com.wardy.knockwise.fault.FaultCatalog
+import com.wardy.knockwise.fault.resolvedType
+import com.wardy.knockwise.model.Where
+import com.wardy.knockwise.ui.fault.FaultDetailDialog
+import com.wardy.knockwise.ui.fault.FaultThumb
 import com.wardy.knockwise.data.db.Status
 import com.wardy.knockwise.ui.common.label
 import com.wardy.knockwise.model.Diagnosis
@@ -111,7 +116,7 @@ fun ResultScreen(id: Long, onBack: () -> Unit, onSettings: () -> Unit, onRecordA
             val d = it.diagnosis
             if (showFollowUp) FollowUpBanner(onGone = { vm.resolve(true) }, onStill = { vm.resolve(false) })
             if (it.status == Status.DONE && d != null) {
-                DiagnosisView(d, it.checked, vm::toggleCheck)
+                DiagnosisView(d, it.checked, vm::toggleCheck, it.ctx.where)
                 FixStatusView(it.fixStatus, onFixed = vm::markFixed, onUndo = vm::undoFixed,
                     onRecordAgain = { vm.recordAgain(onRecordAgain) })
             } else NotAnalysed(it, busy, retryError, vm::onRetry, onSettings)
@@ -141,20 +146,32 @@ fun SeverityBanner(d: Diagnosis) {
 }
 
 @Composable
-private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Unit) {
+private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Unit, where: Where?) {
+    var open by remember { mutableStateOf<Int?>(null) }
     SeverityBanner(d)
     if (d.summary.isNotBlank()) Text(d.summary, style = MaterialTheme.typography.bodyLarge)
     Text("Likely causes", style = MaterialTheme.typography.titleMedium)
     d.causes.forEachIndexed { i, cause ->
+        val type = cause.resolvedType()
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${i + 1}. ${cause.name}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text("${(cause.confidence * 100).toInt()}%", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    FaultThumb(type, onClick = { open = i })
+                    Column(Modifier.weight(1f)) {
+                        Text("${i + 1}. ${cause.name}", style = MaterialTheme.typography.titleMedium)
+                        Text("${(cause.confidence * 100).toInt()}% · tap the picture to see it", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 LinearProgressIndicator(progress = { cause.confidence }, modifier = Modifier.fillMaxWidth().height(10.dp))
                 if (cause.reason.isNotBlank()) Text(cause.reason, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+    }
+    open?.let { i ->
+        d.causes.getOrNull(i)?.let { cause ->
+            val type = cause.resolvedType()
+            FaultDetailDialog(cause.name, type, FaultCatalog.areaFor(type, where), onDismiss = { open = null })
         }
     }
     if (d.nextChecks.isNotEmpty()) {
