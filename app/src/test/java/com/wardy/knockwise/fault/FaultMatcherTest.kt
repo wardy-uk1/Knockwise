@@ -54,6 +54,7 @@ class FaultMatcherTest {
     @Test fun otherArea_followsUsersAnswer() {
         assertEquals(CarArea.FRONT_WHEELS, FaultCatalog.areaFor(FaultType.OTHER, Where.WHEEL_AREA))
         assertEquals(CarArea.UNDERBODY, FaultCatalog.areaFor(FaultType.OTHER, Where.UNDER_CAR))
+        assertEquals(CarArea.ENGINE_TOP, FaultCatalog.areaFor(FaultType.OTHER, Where.CABIN))
         assertEquals(CarArea.ENGINE_TOP, FaultCatalog.areaFor(FaultType.OTHER, null))
         assertEquals(CarArea.BELT_SIDE, FaultCatalog.areaFor(FaultType.PULLEY_BEARING, Where.WHEEL_AREA))
     }
@@ -64,4 +65,35 @@ class FaultMatcherTest {
             assertTrue(t.name, i.title.isNotBlank() && i.why.isNotBlank() && i.check.isNotBlank())
         }
     }
+
+    @Test fun reviewRegressions() {
+        val cases = mapOf(
+            "Brake caliper piston sticking" to FaultType.BRAKE_DISC_GRIND,
+            "Alternator belt" to FaultType.BELT_SLIP,
+            "Intake manifold gasket leak" to FaultType.VACUUM_LEAK,
+            "Turbocharger compressor wheel" to FaultType.TURBO_WHINE,
+            "Air-con clutch" to FaultType.AC_CLUTCH,
+            "Aircon clutch" to FaultType.AC_CLUTCH,
+            "Exhaust manifold heat shield" to FaultType.HEAT_SHIELD,
+            "Broken valve spring" to FaultType.LIFTER_TICK,
+            "Roof rack" to FaultType.OTHER,
+            "Hubcap loose" to FaultType.OTHER,
+            "Worn front brake pads" to FaultType.BRAKE_PAD_SQUEAL,
+            "Exhaust back box" to FaultType.EXHAUST_BLOW,
+            "Timing belt tensioner" to FaultType.TIMING_CHAIN,
+            "Clutch master cylinder" to FaultType.CLUTCH_RELEASE_BEARING,
+        )
+        cases.forEach { (text, type) -> assertEquals(text, type, FaultMatcher.match(text)) }
+    }
+
+    @Test fun rodKnockAdvice_neverSaysUnplugWhileRunning() =
+        assertTrue(!FaultCatalog.info(FaultType.ROD_KNOCK).check.contains("unplug", ignoreCase = true))
+
+    @Test fun underCarChecks_mentionAxleStands() = listOf(FaultType.SUSPENSION_CLUNK, FaultType.STEERING_RACK, FaultType.WHEEL_BEARING)
+        .forEach { assertTrue(it.name, FaultCatalog.info(it).check.contains("axle stands")) }
+
+    @Test fun runningEngineChecks_warnAboutBelts() = listOf(FaultType.LIFTER_TICK, FaultType.EXHAUST_MANIFOLD_LEAK)
+        .forEach { assertTrue(it.name, FaultCatalog.info(it).check.contains("belts")) }
+
+    @Test fun timingEntry_coversBelts() = assertTrue(FaultCatalog.info(FaultType.TIMING_CHAIN).title.contains("belt"))
 }

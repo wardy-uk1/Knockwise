@@ -147,7 +147,7 @@ fun SeverityBanner(d: Diagnosis) {
 
 @Composable
 private fun DiagnosisView(d: Diagnosis, checked: Set<Int>, onToggle: (Int) -> Unit, where: Where?) {
-    var open by remember { mutableStateOf<Int?>(null) }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
     SeverityBanner(d)
     if (d.summary.isNotBlank()) Text(d.summary, style = MaterialTheme.typography.bodyLarge)
     Text("Likely causes", style = MaterialTheme.typography.titleMedium)

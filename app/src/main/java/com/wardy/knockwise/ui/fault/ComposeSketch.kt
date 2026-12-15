@@ -17,8 +17,10 @@ import com.wardy.knockwise.fault.Sketch
 
 /** Draws the 100×100 virtual-canvas animations into a Compose DrawScope. */
 class ComposeSketch(private val scope: DrawScope) : Sketch {
+    private val path = Path()
+    private val strokes = HashMap<Float, Stroke>()
     private fun style(stroke: Float) =
-        if (stroke > 0f) Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round) else Fill
+        if (stroke > 0f) strokes.getOrPut(stroke) { Stroke(width = stroke, cap = StrokeCap.Round, join = StrokeJoin.Round) } else Fill
 
     override fun line(x1: Float, y1: Float, x2: Float, y2: Float, color: Int, width: Float) =
         scope.drawLine(Color(color), Offset(x1, y1), Offset(x2, y2), strokeWidth = width, cap = StrokeCap.Round)
@@ -30,7 +32,8 @@ class ComposeSketch(private val scope: DrawScope) : Sketch {
         scope.drawRoundRect(Color(color), Offset(x, y), Size(maxOf(w, 0f), maxOf(h, 0f)), CornerRadius(corner, corner), style(stroke))
 
     override fun poly(points: FloatArray, color: Int, stroke: Float, closed: Boolean) {
-        val p = Path().apply {
+        val p = path.apply {
+            reset()
             moveTo(points[0], points[1])
             var i = 2
             while (i < points.size) { lineTo(points[i], points[i + 1]); i += 2 }
@@ -41,7 +44,7 @@ class ComposeSketch(private val scope: DrawScope) : Sketch {
 
     override fun arc(cx: Float, cy: Float, r: Float, startDeg: Float, sweepDeg: Float, color: Int, width: Float) =
         scope.drawArc(Color(color), startDeg, sweepDeg, useCenter = false, topLeft = Offset(cx - r, cy - r),
-            size = Size(2 * r, 2 * r), style = Stroke(width, cap = StrokeCap.Round))
+            size = Size(2 * r, 2 * r), style = style(width))
 
     override fun withTransform(dx: Float, dy: Float, deg: Float, px: Float, py: Float, block: () -> Unit) =
         scope.translate(dx, dy) { scope.rotate(deg, Offset(px, py)) { block() } }

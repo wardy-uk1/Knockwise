@@ -24,7 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,32 +41,32 @@ import com.wardy.knockwise.fault.FaultType
 import com.wardy.knockwise.fault.LocationMap
 
 @Composable
-private fun loopProgress(millis: Int, label: String): Float {
-    val transition = rememberInfiniteTransition(label = label)
-    val t by transition.animateFloat(0f, 1f, infiniteRepeatable(tween(millis, easing = LinearEasing), RepeatMode.Restart), label = label)
-    return t
-}
+private fun loopProgress(millis: Int, label: String): State<Float> =
+    rememberInfiniteTransition(label = label)
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(millis, easing = LinearEasing), RepeatMode.Restart), label = label)
 
 /** Looping fault animation at any size. */
 @Composable
 fun FaultAnimation(type: FaultType, modifier: Modifier = Modifier) {
     val t = loopProgress(FaultAnimations.loopMillis(type), "fault-${type.name}")
     Canvas(modifier.semantics { contentDescription = FaultCatalog.info(type).title + " animation" }) {
-        ComposeSketch.draw(this) { FaultAnimations.draw(type, it, t) }
+        // Read the animated value only here, in the draw phase, so frames redraw without recomposing.
+        ComposeSketch.draw(this) { FaultAnimations.draw(type, it, t.value) }
     }
 }
 
 /** Small looping thumbnail for a cause card; tap to open the detail view. */
 @Composable
 fun FaultThumb(type: FaultType, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    FaultAnimation(type, modifier.size(72.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick))
+    FaultAnimation(type, modifier.size(72.dp).clip(RoundedCornerShape(12.dp))
+        .clickable(onClickLabel = "Show how this fault works", role = Role.Button, onClick = onClick))
 }
 
 @Composable
 private fun LocationOutline(area: CarArea, modifier: Modifier = Modifier) {
     val t = loopProgress(1600, "map")
     Canvas(modifier.semantics { contentDescription = "Location on the car" }) {
-        ComposeSketch.draw(this) { LocationMap.draw(it, area, t) }
+        ComposeSketch.draw(this) { LocationMap.draw(it, area, t.value) }
     }
 }
 

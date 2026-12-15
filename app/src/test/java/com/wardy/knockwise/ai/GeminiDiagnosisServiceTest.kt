@@ -113,4 +113,7 @@ class GeminiDiagnosisServiceTest {
         assertTrue(schema.contains("faultType"))
         com.wardy.knockwise.fault.FaultType.entries.forEach { assertTrue(it.name, schema.contains("\"${it.name}\"")) }
     }
+
+    @Test fun schema_ordersCauseFieldsReasonBeforeType() =
+        assertTrue(GeminiDiagnosisService.RESPONSE_SCHEMA.toString().contains("\"propertyOrdering\":[\"name\",\"confidence\",\"reason\",\"faultType\"]"))
 }

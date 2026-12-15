@@ -117,6 +117,8 @@ class GeminiDiagnosisService(
                             }
                         }
                         putJsonArray("required") { add("name"); add("confidence"); add("reason") }
+                        // Reason first, then classify: Gemini writes properties in this order.
+                        putJsonArray("propertyOrdering") { add("name"); add("confidence"); add("reason"); add("faultType") }
                     }
                     put("minItems", 1)
                 }
