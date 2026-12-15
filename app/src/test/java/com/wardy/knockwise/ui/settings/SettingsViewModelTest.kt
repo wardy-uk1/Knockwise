@@ -18,7 +18,9 @@ class SettingsViewModelTest {
     @get:Rule val main = MainDispatcherRule()
 
     private fun vm(keys: ApiKeyStore = ApiKeyStore(tempDataStore(), FakeCrypto()), settings: SettingsRepository = SettingsRepository(tempDataStore())) =
-        SettingsViewModel(keys, settings)
+        SettingsViewModel(keys, settings).also { vm ->
+            kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(10_000) { vm.loaded.first { it } } }
+        }
 
     @Test fun settings_saveKey_marksHasKey() = runTest {
         val keys = ApiKeyStore(tempDataStore(), FakeCrypto())

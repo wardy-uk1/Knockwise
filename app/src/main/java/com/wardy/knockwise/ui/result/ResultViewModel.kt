@@ -2,6 +2,7 @@ package com.wardy.knockwise.ui.result
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.wardy.knockwise.ai.AiProvider
 import com.wardy.knockwise.ai.DiagnosisError
 import com.wardy.knockwise.data.RecordingItem
 import com.wardy.knockwise.data.RecordingRepository
@@ -21,14 +22,17 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 object ErrorText {
-    fun of(e: DiagnosisError): String = when (e) {
-        DiagnosisError.NoApiKey -> "Add your Gemini API key first"
-        DiagnosisError.BadApiKey -> "Gemini rejected the API key — check it in Settings"
-        DiagnosisError.Network -> "No connection — your recording is saved. Try again when you're online"
-        is DiagnosisError.Server -> "Gemini had a problem (error ${e.code}) — try again"
-        DiagnosisError.ModelNotFound -> "Gemini doesn't recognise that model — check it in Settings"
-        DiagnosisError.RateLimited -> "Gemini's free limit reached — wait a minute and try again"
-        DiagnosisError.Unreadable -> "Couldn't read the result — try again"
+    fun of(e: DiagnosisError, provider: AiProvider? = AiProvider.GEMINI): String {
+        val name = provider?.displayName ?: "The AI service"
+        return when (e) {
+            DiagnosisError.NoApiKey -> "Add your $name API key first"
+            DiagnosisError.BadApiKey -> "$name rejected the API key — check it in Settings"
+            DiagnosisError.Network -> "No connection — your recording is saved. Try again when you're online"
+            is DiagnosisError.Server -> "$name had a problem (error ${e.code}) — try again"
+            DiagnosisError.Unreadable -> "Couldn't read the result — try again"
+            DiagnosisError.ModelNotFound -> "$name doesn't recognise that model — check it in Settings"
+            DiagnosisError.RateLimited -> "$name's free limit reached — wait a minute and try again"
+        }
     }
 }
 

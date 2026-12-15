@@ -20,7 +20,10 @@ class SettingsViewModel(private val keys: ApiKeyStore, private val settings: Set
         SettingsUiState(k, m, s)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SettingsUiState())
 
-    init { viewModelScope.launch { hasKey.value = keys.get() != null } }
+    /** True once the initial key check has finished (lets tests wait for it). */
+    val loaded = MutableStateFlow(false)
+
+    init { viewModelScope.launch { hasKey.value = keys.get() != null; loaded.value = true } }
 
     suspend fun saveKey(key: String) {
         keys.set(key)

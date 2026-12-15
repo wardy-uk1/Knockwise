@@ -14,7 +14,10 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
 
     companion object {
         /** Rebuilds an error from its stored [kind]; unknown values become [Unreadable]. */
-        fun fromKind(kind: String?): DiagnosisError = when {
+        /** The AI that failed, stored as "<kind>@<PROVIDER>". */
+        fun providerFromKind(kind: String?): AiProvider? = kind?.substringAfter('@', "")?.let { AiProvider.parse(it) }
+
+        fun fromKind(stored: String?): DiagnosisError = stored?.substringBefore('@').let { kind -> when {
             kind == "NoApiKey" -> NoApiKey
             kind == "BadApiKey" -> BadApiKey
             kind == "Network" -> Network
@@ -22,7 +25,7 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
             kind == "RateLimited" -> RateLimited
             kind?.startsWith("Server:") == true -> Server(kind.substringAfter(':').toIntOrNull() ?: 0)
             else -> Unreadable
-        }
+        } }
     }
 }
 

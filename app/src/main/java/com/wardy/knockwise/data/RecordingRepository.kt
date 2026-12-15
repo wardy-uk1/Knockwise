@@ -1,7 +1,9 @@
 package com.wardy.knockwise.data
 
 import com.wardy.knockwise.ai.DiagnosisError
+import com.wardy.knockwise.ai.AiProvider
 import com.wardy.knockwise.ai.DiagnosisService
+import com.wardy.knockwise.ai.ProviderFailure
 import com.wardy.knockwise.data.db.FixStatus
 import com.wardy.knockwise.data.db.RecordingDao
 import com.wardy.knockwise.data.db.RecordingEntity
@@ -35,6 +37,7 @@ data class RecordingItem(
     val fixStatus: FixStatus = FixStatus.OPEN,
     val parentId: Long? = null,
     val fixedAt: Long? = null,
+    val errorProvider: AiProvider? = null,
 ) {
     val title: String get() = diagnosis?.causes?.firstOrNull()?.name ?: "Unanalysed recording"
 }
@@ -74,11 +77,15 @@ class RecordingRepository(
                 dao.update(entity.copy(status = Status.DONE, diagnosisJson = json.encodeToString(Diagnosis.serializer(), d), errorKind = null))
             },
             onFailure = { e ->
-                val kind = (e as? DiagnosisError)?.kind ?: DiagnosisError.Unreadable.kind
+                val kind = when (e) {
+                    is ProviderFailure -> e.error.kind + "@" + e.provider.name
+                    is DiagnosisError -> e.kind
+                    else -> DiagnosisError.Unreadable.kind
+                }
                 dao.update(entity.copy(status = Status.FAILED, errorKind = kind))
             },
         )
-        return result.recoverCatching { throw (it as? DiagnosisError ?: DiagnosisError.Unreadable) }
+        return result.recoverCatching { throw ((it as? ProviderFailure)?.error ?: it as? DiagnosisError ?: DiagnosisError.Unreadable) }
     }
 
     suspend fun setChecked(id: Long, index: Int, checked: Boolean) {
@@ -142,6 +149,7 @@ class RecordingRepository(
         fixStatus = e.fixStatus,
         parentId = e.parentId,
         fixedAt = e.fixedAt,
+        errorProvider = if (e.status == Status.FAILED) DiagnosisError.providerFromKind(e.errorKind) else null,
     )
 
     companion object { const val MIME_TYPE = "audio/aac" }

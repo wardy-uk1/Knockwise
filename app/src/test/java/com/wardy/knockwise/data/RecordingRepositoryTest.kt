@@ -184,4 +184,13 @@ class RecordingRepositoryTest {
         now = 3_000; val c = repo.saveClip(temp(), 5_000, RecordingContext(), parentId = p)
         assertTrue(repo.isFollowUpPending(c))
     }
+
+    @Test fun failedRecording_remembersProvider() = runTest {
+        val id = repo.saveClip(temp(), 5_000, RecordingContext())
+        service.results.add(Result.failure(com.wardy.knockwise.ai.ProviderFailure(com.wardy.knockwise.ai.AiProvider.OPENAI, DiagnosisError.BadApiKey)))
+        assertTrue(repo.analyse(id).exceptionOrNull() is DiagnosisError.BadApiKey)
+        val item = repo.observe(id).first()!!
+        assertEquals(DiagnosisError.BadApiKey, item.error)
+        assertEquals(com.wardy.knockwise.ai.AiProvider.OPENAI, item.errorProvider)
+    }
 }
