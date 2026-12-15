@@ -24,8 +24,8 @@ android {
         applicationId = "com.wardy.knockwise"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
     }
 
     // Release builds are signed with Alan's Knockwise key when KNOCKWISE_KEYSTORE is set (GitHub Actions

@@ -8,6 +8,8 @@ Record a noise your car is making, answer a few quick questions, and Google Gemi
 
 Every recording is saved, so you can play it back later or compare two recordings side by side.
 
+Each likely cause has a looping animation of the fault. Tap it to see where the part is, why it makes that noise and how to check it.
+
 You can also:
 - tick off the suggested checks as you work through them
 - mark a fault as fixed, then record again to confirm the noise has gone
