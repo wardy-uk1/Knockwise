@@ -1,6 +1,12 @@
-Knockwise 1.3: choose your AI.
+Knockwise 1.3.1: connection fixes.
 
-**Install:** download the APK below. It installs straight over 1.2 and keeps your recordings and settings.
+**Install:** download the APK below. It installs straight over 1.2 or 1.3 and keeps your recordings and settings.
+
+**Fixed in 1.3.1**
+- Newer AI models think before answering, so they now get up to two and a half minutes instead of one.
+- A slow answer now says "took too long" instead of "No connection".
+- New **Test connection** button for each AI in Settings → AI service. It checks the key, the model name and the connection in a few seconds.
+- If "Ask all AIs" fails completely, you now see the reason for every AI, not just the first.
 
 **New**
 - **Pick the AI** that analyses your recordings in Settings → AI service: Gemini, ChatGPT, Claude or Mistral. Each needs its own API key, and there's a "Get a key" link for each one.
