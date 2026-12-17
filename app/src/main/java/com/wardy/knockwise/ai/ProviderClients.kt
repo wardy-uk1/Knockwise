@@ -50,6 +50,8 @@ internal object AiHttp {
                         else -> Result.success(text)
                     }
                 }
+            } catch (e: java.io.InterruptedIOException) {
+                Result.failure(DiagnosisError.Timeout)
             } catch (e: IOException) {
                 Result.failure(DiagnosisError.Network)
             }
@@ -81,7 +83,17 @@ class OpenAiDiagnosisService(
     private val apiKey: suspend () -> String?,
     private val model: suspend () -> String,
     private val converter: ClipConverter,
-) : DiagnosisService {
+) : DiagnosisService, ConnectionCheck {
+    override suspend fun check(): Result<Unit> {
+        val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
+        val body = buildJsonObject {
+            put("model", model())
+            putJsonArray("modalities") { add("text") }
+            putJsonArray("messages") { addJsonObject { put("role", "user"); put("content", "Reply with OK") } }
+        }
+        return AiHttp.post(client, baseUrl.trimEnd('/') + "/v1/chat/completions", mapOf("Authorization" to "Bearer $key"), body).map { }
+    }
+
     override suspend fun diagnose(audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
         val wav = withContext(Dispatchers.IO) { converter.toWav(audio) } ?: return Result.failure(DiagnosisError.ClipUnreadable)
@@ -114,7 +126,16 @@ class MistralDiagnosisService(
     private val apiKey: suspend () -> String?,
     private val model: suspend () -> String,
     private val converter: ClipConverter,
-) : DiagnosisService {
+) : DiagnosisService, ConnectionCheck {
+    override suspend fun check(): Result<Unit> {
+        val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
+        val body = buildJsonObject {
+            put("model", model())
+            putJsonArray("messages") { addJsonObject { put("role", "user"); put("content", "Reply with OK") } }
+        }
+        return AiHttp.post(client, baseUrl.trimEnd('/') + "/v1/chat/completions", mapOf("Authorization" to "Bearer $key"), body).map { }
+    }
+
     override suspend fun diagnose(audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
         val wav = withContext(Dispatchers.IO) { converter.toWav(audio) } ?: return Result.failure(DiagnosisError.ClipUnreadable)
@@ -143,7 +164,18 @@ class ClaudeDiagnosisService(
     private val apiKey: suspend () -> String?,
     private val model: suspend () -> String,
     private val converter: ClipConverter,
-) : DiagnosisService {
+) : DiagnosisService, ConnectionCheck {
+    override suspend fun check(): Result<Unit> {
+        val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
+        val body = buildJsonObject {
+            put("model", model())
+            put("max_tokens", 1024)
+            putJsonArray("messages") { addJsonObject { put("role", "user"); put("content", "Reply with OK") } }
+        }
+        return AiHttp.post(client, baseUrl.trimEnd('/') + "/v1/messages",
+            mapOf("x-api-key" to key, "anthropic-version" to "2023-06-01"), body).map { }
+    }
+
     override suspend fun diagnose(audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
         val png = withContext(Dispatchers.IO) { converter.spectrogramPng(audio) } ?: return Result.failure(DiagnosisError.ClipUnreadable)

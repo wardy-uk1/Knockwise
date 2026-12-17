@@ -70,7 +70,7 @@ class ProviderClientsTest {
         assertTrue(body.contains("\"input_audio\":\"CQk=\"")); assertTrue(!body.contains("response_format"))
     }
 
-    private fun all() = listOf(openai(), claude(), mistral())
+    private fun all(): List<DiagnosisService> = listOf(openai(), claude(), mistral())
 
     @Test fun status401_badKey() = runTest { all().forEach { server.enqueue(MockResponse().setResponseCode(401)); assertTrue(it.run().exceptionOrNull() is DiagnosisError.BadApiKey) } }
     @Test fun status404_modelNotFound() = runTest { all().forEach { server.enqueue(MockResponse().setResponseCode(404)); assertTrue(it.run().exceptionOrNull() is DiagnosisError.ModelNotFound) } }
@@ -88,7 +88,7 @@ class ProviderClientsTest {
     }
 
     @Test fun noKey_noRequest() = runTest {
-        listOf(openai(null), claude(null), mistral(null)).forEach { assertTrue(it.run().exceptionOrNull() is DiagnosisError.NoApiKey) }
+        listOf<DiagnosisService>(openai(null), claude(null), mistral(null)).forEach { assertTrue(it.run().exceptionOrNull() is DiagnosisError.NoApiKey) }
         assertEquals(0, server.requestCount)
     }
 
@@ -110,7 +110,7 @@ class ProviderClientsTest {
     }
 
     @Test fun keyWithHiddenCharacter_badKeyNotCrash() = runTest {
-        listOf(openai("sk-\u200Babc"), claude("ant\u200B1"), mistral("m\u200B1")).forEach { assertTrue(it.run().exceptionOrNull() is DiagnosisError.BadApiKey) }
+        listOf<DiagnosisService>(openai("sk-\u200Babc"), claude("ant\u200B1"), mistral("m\u200B1")).forEach { assertTrue(it.run().exceptionOrNull() is DiagnosisError.BadApiKey) }
         assertEquals(0, server.requestCount)
     }
 
@@ -119,5 +119,33 @@ class ProviderClientsTest {
         assertTrue(claude().run().exceptionOrNull() is DiagnosisError.Unreadable)
     }
 
-    @Test fun defaultClient_hasCallTimeout() = assertEquals(120_000, GeminiDiagnosisService.defaultClient().callTimeoutMillis)
+    @Test fun defaultClient_givesThinkingModelsTime() {
+        val c = GeminiDiagnosisService.defaultClient()
+        assertEquals(180_000, c.callTimeoutMillis)
+        assertEquals(150_000, c.readTimeoutMillis)
+    }
+
+    @Test fun readTimeout_isTimeoutNotNetwork() = runTest {
+        all().forEach { server.enqueue(MockResponse().setSocketPolicy(okhttp3.mockwebserver.SocketPolicy.NO_RESPONSE)); assertTrue(it.run().exceptionOrNull() is DiagnosisError.Timeout) }
+    }
+
+    private fun gemini(key: String? = "k") = GeminiDiagnosisService(http, url(), { key }, { "gemini-flash-latest" })
+
+    @Test fun check_success_eachProvider() = runTest {
+        val svcs: List<ConnectionCheck> = listOf(gemini(), openai(), claude(), mistral())
+        svcs.forEach { server.enqueue(MockResponse().setBody("{}")); assertTrue(it.check().isSuccess) }
+        val paths = (1..4).map { server.takeRequest().path }
+        assertEquals(listOf("/v1beta/models/gemini-flash-latest:generateContent", "/v1/chat/completions", "/v1/messages", "/v1/chat/completions"), paths)
+    }
+
+    @Test fun check_badKey_eachProvider() = runTest {
+        listOf<ConnectionCheck>(gemini(), openai(), claude(), mistral()).forEach {
+            server.enqueue(MockResponse().setResponseCode(401)); assertTrue(it.check().exceptionOrNull() is DiagnosisError.BadApiKey)
+        }
+    }
+
+    @Test fun check_noKey() = runTest {
+        listOf<ConnectionCheck>(gemini(null), openai(null), claude(null), mistral(null)).forEach { assertTrue(it.check().exceptionOrNull() is DiagnosisError.NoApiKey) }
+        assertEquals(0, server.requestCount)
+    }
 }

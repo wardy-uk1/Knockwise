@@ -13,6 +13,8 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
     data object RateLimited : DiagnosisError("RateLimited")
     /** The recording couldn't be turned into the WAV or picture this AI needs. */
     data object ClipUnreadable : DiagnosisError("ClipUnreadable")
+    /** Reached the AI but it didn't answer in time. */
+    data object Timeout : DiagnosisError("Timeout")
 
     companion object {
         /** Rebuilds an error from its stored [kind]; unknown values become [Unreadable]. */
@@ -30,10 +32,16 @@ sealed class DiagnosisError(val kind: String) : Exception(kind) {
             kind == "ModelNotFound" -> ModelNotFound
             kind == "RateLimited" -> RateLimited
             kind == "ClipUnreadable" -> ClipUnreadable
+            kind == "Timeout" -> Timeout
             kind?.startsWith("Server:") == true -> Server(kind.substringAfter(':').toIntOrNull() ?: 0)
             else -> Unreadable
         } }
     }
+}
+
+/** A tiny text-only request that checks the key, model and connection. */
+interface ConnectionCheck {
+    suspend fun check(): Result<Unit>
 }
 
 interface DiagnosisService {

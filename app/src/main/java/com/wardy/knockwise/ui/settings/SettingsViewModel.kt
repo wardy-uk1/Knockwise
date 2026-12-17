@@ -3,6 +3,8 @@ package com.wardy.knockwise.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.wardy.knockwise.ai.AiProvider
+import com.wardy.knockwise.ai.DiagnosisError
+import com.wardy.knockwise.ui.result.ErrorText
 import com.wardy.knockwise.data.ApiKeyStore
 import com.wardy.knockwise.data.SettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,7 +26,30 @@ data class SettingsUiState(
     val modelName: String get() = models[AiProvider.GEMINI].orEmpty()
 }
 
-class SettingsViewModel(private val keys: ApiKeyStore, private val settings: SettingsRepository) : ViewModel() {
+class SettingsViewModel(
+    private val keys: ApiKeyStore,
+    private val settings: SettingsRepository,
+    private val check: suspend (AiProvider) -> Result<Unit> = { Result.success(Unit) },
+) : ViewModel() {
+    /** Message shown after a save ("Key saved", or why it failed). */
+    val message = MutableStateFlow<String?>(null)
+
+    /** Which AI is being tested right now, if any. */
+    val testing = MutableStateFlow<AiProvider?>(null)
+
+    suspend fun testNow(p: AiProvider) {
+        testing.value = p
+        message.value = "Testing ${p.displayName}…"
+        val r = check(p)
+        message.value = r.fold(
+            onSuccess = { "${p.displayName}: connected ✓" },
+            onFailure = { e -> ErrorText.of(e as? DiagnosisError ?: DiagnosisError.Unreadable, p) },
+        )
+        testing.value = null
+    }
+
+    fun onTest(p: AiProvider) { viewModelScope.launch { testNow(p) } }
+
     private val keyed = MutableStateFlow<Set<AiProvider>>(emptySet())
     private val models = combine(AiProvider.entries.map { p -> settings.modelFor(p) }) { arr ->
         AiProvider.entries.zip(arr.toList()).toMap()
@@ -38,8 +63,6 @@ class SettingsViewModel(private val keys: ApiKeyStore, private val settings: Set
     /** True once the initial key check has finished (lets tests wait for it). */
     val loaded = MutableStateFlow(false)
 
-    /** Message shown after a save ("Key saved", or why it failed). */
-    val message = MutableStateFlow<String?>(null)
 
     init { viewModelScope.launch { refreshKeys(); loaded.value = true } }
 

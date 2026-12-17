@@ -22,4 +22,6 @@ data class RecordingEntity(
     @ColumnInfo(defaultValue = "OPEN") val fixStatus: FixStatus = FixStatus.OPEN,
     val parentId: Long? = null,
     val fixedAt: Long? = null,
+    /** With "Ask all AIs", one line per AI that failed (newline-separated). */
+    val errorDetail: String? = null,
 )

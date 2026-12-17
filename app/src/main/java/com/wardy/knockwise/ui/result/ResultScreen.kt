@@ -247,6 +247,9 @@ private fun NotAnalysed(item: RecordingItem, busy: Boolean, retryError: Diagnosi
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(error?.let { ErrorText.of(it, item.errorProvider) } ?: "This recording hasn't been analysed yet.", style = MaterialTheme.typography.titleMedium,
                 color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            if (error != null) item.errorNotes.forEach {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(Modifier.size(32.dp)); Text("Listening…")
             } else Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().height(56.dp)) {

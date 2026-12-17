@@ -56,10 +56,11 @@ import kotlin.math.roundToInt
 @Composable
 fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
     val c = appContainer()
-    val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(c.apiKeyStore, c.settings) } })
+    val vm: SettingsViewModel = viewModel(factory = viewModelFactory { initializer { SettingsViewModel(c.apiKeyStore, c.settings) { p -> c.router.check(p) } } })
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val loaded by vm.loaded.collectAsStateWithLifecycle()
+    val testing by vm.testing.collectAsStateWithLifecycle()
     var expanded by rememberSaveable { mutableStateOf<String?>(null) }
     var seconds by remember { mutableFloatStateOf(20f) }
     LaunchedEffect(state.maxSeconds) { seconds = state.maxSeconds.toFloat() }
@@ -91,6 +92,8 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
                     onToggle = { expanded = if (isOpen) "" else p.name },
                     onSaveKey = { vm.onSaveKey(p, it) },
                     onSaveModel = { vm.onSaveModel(p, it) },
+                    testing = testing == p,
+                    onTest = { vm.onTest(p) },
                 )
             }
 
@@ -119,6 +122,7 @@ fun SettingsScreen(onBack: () -> Unit, notice: String? = null) {
 private fun ProviderCard(
     provider: AiProvider, selected: Boolean, hasKey: Boolean, model: String, expanded: Boolean,
     onSelect: () -> Unit, onToggle: () -> Unit, onSaveKey: (String) -> Unit, onSaveModel: (String) -> Unit,
+    testing: Boolean, onTest: () -> Unit,
 ) {
     val uri = LocalUriHandler.current
     var keyText by remember(provider) { mutableStateOf("") }
@@ -157,7 +161,12 @@ private fun ProviderCard(
                     modifier = Modifier.clickable { uri.openUri(provider.keyUrl) }.padding(vertical = 8.dp))
                 OutlinedTextField(value = modelText, onValueChange = { modelText = it }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(), label = { Text("Model (default ${provider.defaultModel})") })
-                OutlinedButton(onClick = { onSaveModel(modelText) }, modifier = Modifier.height(48.dp)) { Text("Save model") }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = { onSaveModel(modelText) }, modifier = Modifier.height(48.dp)) { Text("Save model") }
+                    Button(onClick = onTest, enabled = hasKey && !testing, modifier = Modifier.height(48.dp)) {
+                        Text(if (testing) "Testing…" else "Test connection")
+                    }
+                }
             }
         }
     }

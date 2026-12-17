@@ -16,13 +16,19 @@ class ProviderRouter(
     private val defaultProvider: suspend () -> AiProvider,
     private val askAll: suspend () -> Boolean,
     private val hasKey: suspend (AiProvider) -> Boolean,
-    private val timeoutMs: Long = 120_000,
+    private val timeoutMs: Long = 190_000,
 ) : DiagnosisService {
 
     private suspend fun keyed() = services.keys.filter { hasKey(it) }
 
     /** The AI that needs a key before anything can be analysed, or null if ready. */
     suspend fun missingKey(): AiProvider? = if (ready()) null else defaultProvider()
+
+    /** Sends a tiny test message to one AI: checks its key, model name and connection. */
+    suspend fun check(p: AiProvider): Result<Unit> {
+        val svc = services[p] as? ConnectionCheck ?: return Result.failure(DiagnosisError.NoApiKey)
+        return try { svc.check() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { Result.failure(DiagnosisError.Unreadable) }
+    }
 
     /** Can a recording be analysed right now? */
     suspend fun ready(): Boolean = if (askAll()) keyed().isNotEmpty() else hasKey(defaultProvider())
@@ -40,7 +46,7 @@ class ProviderRouter(
         if (!hasKey(p)) return Result.failure(DiagnosisError.NoApiKey)
         val svc = services[p] ?: return Result.failure(DiagnosisError.NoApiKey)
         return try {
-            withTimeoutOrNull(timeoutMs) { svc.diagnose(audio, mimeType, ctx) } ?: Result.failure(DiagnosisError.Network)
+            withTimeoutOrNull(timeoutMs) { svc.diagnose(audio, mimeType, ctx) } ?: Result.failure(DiagnosisError.Timeout)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -61,7 +67,8 @@ class ProviderRouter(
         val ok = outcomes.mapNotNull { (p, r) -> r.getOrNull()?.let { p to stamp(p, it) } }
         val failed = outcomes.mapNotNull { (p, r) -> r.exceptionOrNull()?.let { p to (it as? DiagnosisError ?: DiagnosisError.Unreadable) } }
         return when {
-            ok.isEmpty() -> Result.failure(ProviderFailure(failed.first().first, failed.first().second))
+            ok.isEmpty() -> Result.failure(ProviderFailure(failed.first().first, failed.first().second,
+                failed.map { (p, e) -> failureNote(p, e) }))
             ok.size == 1 -> Result.success(ok[0].second.let { d -> d.copy(notes = failed.map { (p, e) -> failureNote(p, e) } + d.notes) })
             else -> Result.success(DiagnosisMerger.merge(ok, failed))
         }

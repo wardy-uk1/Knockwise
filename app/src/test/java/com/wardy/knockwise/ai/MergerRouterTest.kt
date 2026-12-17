@@ -138,7 +138,7 @@ class MergerRouterTest {
     @Test fun askAll_slowProviderTimesOut_othersStillReturn() = runTest {
         val r = router(mapOf(AiProvider.GEMINI to Svc(Result.success(gem)), AiProvider.OPENAI to Svc(Result.success(gpt), wait = 60_000)),
             askAll = true).run().getOrThrow()
-        assertEquals("Gemini", r.provider); assertTrue(r.notes.contains("ChatGPT failed: no connection"))
+        assertEquals("Gemini", r.provider); assertTrue(r.notes.contains("ChatGPT failed: took too long"))
     }
 
     @Test fun errorText_namesProvider() {
@@ -164,5 +164,17 @@ class MergerRouterTest {
         assertEquals("Couldn't process this recording for Claude", com.wardy.knockwise.ui.result.ErrorText.of(DiagnosisError.ClipUnreadable, AiProvider.CLAUDE))
         assertEquals(DiagnosisError.ClipUnreadable, DiagnosisError.fromKind("ClipUnreadable@CLAUDE"))
         assertEquals("couldn't process the recording", DiagnosisError.ClipUnreadable.shortText())
+    }
+
+    @Test fun askAll_allFail_listsEveryAi() = runTest {
+        val e = router(mapOf(AiProvider.GEMINI to Svc(Result.failure(DiagnosisError.Timeout)),
+            AiProvider.OPENAI to Svc(Result.failure(DiagnosisError.ModelNotFound)),
+            AiProvider.MISTRAL to Svc(Result.failure(DiagnosisError.BadApiKey))), askAll = true).run().exceptionOrNull() as ProviderFailure
+        assertEquals(listOf("Gemini failed: took too long", "ChatGPT failed: model not found", "Mistral failed: key rejected"), e.notes)
+    }
+
+    @Test fun timeout_text() {
+        assertEquals("Gemini took too long to answer — try again", com.wardy.knockwise.ui.result.ErrorText.of(DiagnosisError.Timeout, AiProvider.GEMINI))
+        assertEquals("took too long", DiagnosisError.Timeout.shortText())
     }
 }

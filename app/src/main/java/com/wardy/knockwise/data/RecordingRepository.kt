@@ -38,6 +38,7 @@ data class RecordingItem(
     val parentId: Long? = null,
     val fixedAt: Long? = null,
     val errorProvider: AiProvider? = null,
+    val errorNotes: List<String> = emptyList(),
 ) {
     val title: String get() = diagnosis?.causes?.firstOrNull()?.name ?: "Unanalysed recording"
 }
@@ -74,7 +75,7 @@ class RecordingRepository(
         else service.diagnose(audio, MIME_TYPE, decodeCtx(entity.contextJson))
         result.fold(
             onSuccess = { d ->
-                dao.update(entity.copy(status = Status.DONE, diagnosisJson = json.encodeToString(Diagnosis.serializer(), d), errorKind = null))
+                dao.update(entity.copy(status = Status.DONE, diagnosisJson = json.encodeToString(Diagnosis.serializer(), d), errorKind = null, errorDetail = null))
             },
             onFailure = { e ->
                 val kind = when (e) {
@@ -82,7 +83,8 @@ class RecordingRepository(
                     is DiagnosisError -> e.kind
                     else -> DiagnosisError.Unreadable.kind
                 }
-                dao.update(entity.copy(status = Status.FAILED, errorKind = kind))
+                val detail = (e as? ProviderFailure)?.notes?.takeIf { it.isNotEmpty() }?.joinToString("\n")
+                dao.update(entity.copy(status = Status.FAILED, errorKind = kind, errorDetail = detail))
             },
         )
         return result.recoverCatching { throw ((it as? ProviderFailure)?.error ?: it as? DiagnosisError ?: DiagnosisError.Unreadable) }
@@ -150,6 +152,7 @@ class RecordingRepository(
         parentId = e.parentId,
         fixedAt = e.fixedAt,
         errorProvider = if (e.status == Status.FAILED) DiagnosisError.providerFromKind(e.errorKind) else null,
+        errorNotes = if (e.status == Status.FAILED) e.errorDetail?.split("\n")?.filter { it.isNotBlank() }.orEmpty() else emptyList(),
     )
 
     companion object { const val MIME_TYPE = "audio/aac" }

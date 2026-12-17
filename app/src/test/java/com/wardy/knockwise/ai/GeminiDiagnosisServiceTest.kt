@@ -72,9 +72,9 @@ class GeminiDiagnosisServiceTest {
         assertEquals(500, (e as DiagnosisError.Server).code)
     }
 
-    @Test fun timeout_returnsNetwork() = runTest {
+    @Test fun timeout_returnsTimeout() = runTest {
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
-        assertTrue(errorOf(service().diagnose(audio, "audio/aac", RecordingContext())) is DiagnosisError.Network)
+        assertTrue(errorOf(service().diagnose(audio, "audio/aac", RecordingContext())) is DiagnosisError.Timeout)
     }
 
     @Test fun garbageText_returnsUnreadable() = runTest {
@@ -83,7 +83,7 @@ class GeminiDiagnosisServiceTest {
     }
 
     @Test fun errorKind_roundTrips() {
-        listOf(DiagnosisError.NoApiKey, DiagnosisError.BadApiKey, DiagnosisError.Network, DiagnosisError.Server(503), DiagnosisError.Unreadable)
+        listOf(DiagnosisError.NoApiKey, DiagnosisError.BadApiKey, DiagnosisError.Network, DiagnosisError.Server(503), DiagnosisError.Unreadable, DiagnosisError.Timeout)
             .forEach { assertEquals(it.kind, DiagnosisError.fromKind(it.kind).kind) }
     }
 

@@ -83,4 +83,14 @@ class SettingsViewModelTest {
         assertEquals("voxtral-mini-latest", settings.modelFor(com.wardy.knockwise.ai.AiProvider.MISTRAL).first())
         assertTrue(com.wardy.knockwise.ai.AiProvider.MISTRAL in vm.state.first { com.wardy.knockwise.ai.AiProvider.MISTRAL in it.keyed }.keyed)
     }
+
+    @Test fun testConnection_reportsResult() = runTest {
+        val vm = SettingsViewModel(ApiKeyStore(tempDataStore(), FakeCrypto()), SettingsRepository(tempDataStore())) { p ->
+            if (p == com.wardy.knockwise.ai.AiProvider.OPENAI) Result.failure(com.wardy.knockwise.ai.DiagnosisError.ModelNotFound) else Result.success(Unit)
+        }
+        vm.testNow(com.wardy.knockwise.ai.AiProvider.GEMINI)
+        assertEquals("Gemini: connected ✓", vm.message.value)
+        vm.testNow(com.wardy.knockwise.ai.AiProvider.OPENAI)
+        assertEquals("ChatGPT doesn't recognise that model — check it in Settings", vm.message.value)
+    }
 }

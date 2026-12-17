@@ -193,4 +193,15 @@ class RecordingRepositoryTest {
         assertEquals(DiagnosisError.BadApiKey, item.error)
         assertEquals(com.wardy.knockwise.ai.AiProvider.OPENAI, item.errorProvider)
     }
+
+    @Test fun allAisFailed_notesStored() = runTest {
+        val id = repo.saveClip(temp(), 5_000, RecordingContext())
+        service.results.add(Result.failure(com.wardy.knockwise.ai.ProviderFailure(com.wardy.knockwise.ai.AiProvider.GEMINI,
+            DiagnosisError.Timeout, listOf("Gemini failed: took too long", "ChatGPT failed: key rejected"))))
+        repo.analyse(id)
+        assertEquals(listOf("Gemini failed: took too long", "ChatGPT failed: key rejected"), repo.observe(id).first()!!.errorNotes)
+        service.results.add(Result.success(sampleDiagnosis))
+        repo.analyse(id)
+        assertEquals(emptyList<String>(), repo.observe(id).first()!!.errorNotes)
+    }
 }

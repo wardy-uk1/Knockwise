@@ -32,4 +32,13 @@ class MigrationTest {
             assertTrue(c.isNull(4))
         }
     }
+
+    @Test fun migrate2To3_addsErrorDetail() {
+        helper.createDatabase("mig3.db", 2).apply {
+            execSQL("INSERT INTO recordings (id, createdAt, audioPath, durationMs, contextJson, status, fixStatus) VALUES (1, 1, '/a.aac', 1, '{}', 'FAILED', 'OPEN')")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate("mig3.db", 3, true, AppDatabase.MIGRATION_2_3)
+        db.query("SELECT id, errorDetail FROM recordings").use { c -> assertTrue(c.moveToFirst()); assertTrue(c.isNull(1)) }
+    }
 }

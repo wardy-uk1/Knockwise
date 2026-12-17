@@ -27,7 +27,16 @@ class GeminiDiagnosisService(
     private val baseUrl: String = "https://generativelanguage.googleapis.com/",
     private val apiKey: suspend () -> String?,
     private val modelName: suspend () -> String,
-) : DiagnosisService {
+) : DiagnosisService, ConnectionCheck {
+
+    override suspend fun check(): Result<Unit> {
+        val key = apiKey()?.trim().takeUnless { it.isNullOrEmpty() } ?: return Result.failure(DiagnosisError.NoApiKey)
+        val body = buildJsonObject {
+            putJsonArray("contents") { add(buildJsonObject { putJsonArray("parts") { add(buildJsonObject { put("text", "Reply with OK") }) } }) }
+        }
+        return AiHttp.post(client, baseUrl.trimEnd('/') + "/v1beta/models/${modelName().trim()}:generateContent",
+            mapOf("x-goog-api-key" to key), body).map { }
+    }
 
     override suspend fun diagnose(audio: ByteArray, mimeType: String, ctx: RecordingContext): Result<Diagnosis> {
         val key = apiKey()?.trim()
@@ -53,6 +62,8 @@ class GeminiDiagnosisService(
                             ?: Result.failure(DiagnosisError.Unreadable)
                     }
                 }
+            } catch (e: java.io.InterruptedIOException) {
+                Result.failure(DiagnosisError.Timeout)
             } catch (e: IOException) {
                 Result.failure(DiagnosisError.Network)
             }
@@ -89,10 +100,11 @@ class GeminiDiagnosisService(
     companion object {
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
+            // Newer models think before answering, which can take well over a minute.
+            .readTimeout(150, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             // Hard cap for the whole call, so one stuck AI can't hold up "Ask all AIs".
-            .callTimeout(120, TimeUnit.SECONDS)
+            .callTimeout(180, TimeUnit.SECONDS)
             .build()
 
         private fun str() = buildJsonObject { put("type", "STRING") }

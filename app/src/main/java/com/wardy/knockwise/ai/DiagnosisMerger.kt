@@ -7,7 +7,12 @@ import com.wardy.knockwise.model.Diagnosis
 import com.wardy.knockwise.model.Opinion
 
 /** A provider's failure, so the app can say which AI went wrong. */
-class ProviderFailure(val provider: AiProvider, val error: DiagnosisError) : Exception("${provider.name}: ${error.kind}")
+class ProviderFailure(
+    val provider: AiProvider,
+    val error: DiagnosisError,
+    /** With "Ask all AIs", one line per AI that failed. */
+    val notes: List<String> = emptyList(),
+) : Exception("${provider.name}: ${error.kind}")
 
 /** Short words for "X failed: ..." notes. */
 fun DiagnosisError.shortText(): String = when (this) {
@@ -19,6 +24,7 @@ fun DiagnosisError.shortText(): String = when (this) {
     DiagnosisError.ModelNotFound -> "model not found"
     DiagnosisError.RateLimited -> "free limit reached"
     DiagnosisError.ClipUnreadable -> "couldn't process the recording"
+    DiagnosisError.Timeout -> "took too long"
 }
 
 fun failureNote(p: AiProvider, e: DiagnosisError) = "${p.displayName} failed: ${e.shortText()}"
